@@ -161,8 +161,6 @@ readonly class PdfService implements DocumentRenderServiceInterface
             }
         }
 
-        $pdf->AddPage();
-
         $font = 'Helvetica';
 
         if (!empty($pdfSettings['font'])) {
@@ -181,7 +179,15 @@ readonly class PdfService implements DocumentRenderServiceInterface
             $fontSize = $pdfSettings['fontSize'];
         }
 
+        // The font is set before the first page: TCPDF starts each page and
+        // writes header and footer with the font active at that time, its
+        // default Helvetica otherwise. So a font like pdfahelvetica (embedded,
+        // for PDF/A) is used on every part of the page.
         $pdf->setFont($font, $fontStyle, $fontSize);
+        $pdf->setHeaderFont([$font, $fontStyle, $fontSize]);
+        $pdf->setFooterFont([$font, $fontStyle, $fontSize]);
+
+        $pdf->AddPage();
 
         $colorArray = [0, 0, 0];
 
