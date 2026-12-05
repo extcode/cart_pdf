@@ -137,6 +137,40 @@ final class PdfServiceTest extends FunctionalTestCase
     }
 
     /**
+     * Header and footer use the font of the document, not TCPDF's default
+     * Helvetica, e.g. to embed all fonts for PDF/A. Checked are the fonts text
+     * is written with; TCPDF writes its hidden "Powered by TCPDF" line in
+     * Helvetica at size 1, which is not part of the document.
+     */
+    #[Test]
+    public function invoiceUsesTheConfiguredFontInHeaderAndFooter(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.font = times',
+            'module.tx_cartpdf.invoicePdf.font = times',
+        ]);
+
+        $page = $this->parsePdf($this->renderDocument('invoice', 'with-font-times'))->getPages()[0];
+
+        $fontsWithText = [];
+        $currentFont = '';
+        foreach ($page->getDataCommands() as $command) {
+            $operator = $command['o'] ?? '';
+            if ($operator === 'Tf' && preg_match('/^\/?(\S+)\s+([\d.]+)/', (string)$command['c'], $matches)) {
+                $baseFont = (string)($page->getFont($matches[1])?->getDetails()['BaseFont'] ?? $matches[1]);
+                $currentFont = (float)$matches[2] === 1.0 ? '' : $baseFont;
+            } elseif (in_array($operator, ['Tj', 'TJ'], true) && $currentFont !== '') {
+                $fontsWithText[$currentFont] = true;
+            }
+        }
+
+        self::assertNotEmpty($fontsWithText);
+        foreach (array_keys($fontsWithText) as $baseFont) {
+            self::assertStringStartsWith('Times', (string)$baseFont);
+        }
+    }
+
+    /**
      * Each line of text is a separate chunk in the PDF. A line that is too
      * long for its cell is wrapped and split into several chunks.
      */
