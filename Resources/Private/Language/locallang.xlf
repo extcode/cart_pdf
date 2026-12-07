@@ -3,6 +3,15 @@
     <file source-language="en" datatype="plaintext" original="messages" date="2026-11-16T12:00:00Z" product-name="cart_pdf">
         <header/>
         <body>
+            <trans-unit id="tx_cartpdf.credit_note">
+                <source>Credit note</source>
+            </trans-unit>
+            <trans-unit id="tx_cartpdf.credit_note.invoice_reference">
+                <source>Corrects the invoice %1$s of %2$s</source>
+            </trans-unit>
+            <trans-unit id="tx_cartpdf.credit_note.total_gross">
+                <source>Credited amount (gross)</source>
+            </trans-unit>
             <trans-unit id="tx_cartpdf.order.brought_forward">
                 <source>Brought forward from page %s</source>
             </trans-unit>

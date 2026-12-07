@@ -28,6 +28,7 @@ return [
                 'EXT:cart_pdf/Configuration/TypoScript/OrderPdf',
                 'EXT:cart_pdf/Configuration/TypoScript/InvoicePdf',
                 'EXT:cart_pdf/Configuration/TypoScript/DeliveryPdf',
+                'EXT:cart_pdf/Configuration/TypoScript/CreditNotePdf',
             ]),
         ],
     ],

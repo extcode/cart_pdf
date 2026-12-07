@@ -28,4 +28,10 @@ call_user_func(function (): void {
         'Configuration/TypoScript/DeliveryPdf',
         'Shopping Cart - Cart Pdf - Delivery PDF'
     );
+
+    ExtensionManagementUtility::addStaticFile(
+        'cart_pdf',
+        'Configuration/TypoScript/CreditNotePdf',
+        'Shopping Cart - Cart Pdf - Credit Note PDF'
+    );
 });
