@@ -13,6 +13,9 @@ namespace Extcode\CartPdf\Tests\Functional\EventListener\Document;
 
 use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\CreditNotePdfRepository;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\Cart\Event\Document\GenerateDocumentEvent;
 use Extcode\CartPdf\EventListener\Document\GenerateDocument;
@@ -49,7 +52,7 @@ final class GenerateDocumentTest extends FunctionalTestCase
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BackendUserAndFileStorage.php');
         $this->setUpBackendUser(1);
 
-        foreach (['order', 'invoice', 'delivery'] as $pdfType) {
+        foreach (['order', 'invoice', 'delivery', 'credit_note'] as $pdfType) {
             GeneralUtility::mkdir_deep($this->instancePath . '/fileadmin/tx_cart/' . $pdfType . '_pdf');
         }
 
@@ -88,6 +91,27 @@ final class GenerateDocumentTest extends FunctionalTestCase
         $file = $pdfs[0]->getOriginalResource();
         self::assertSame($expectedFileName, $file->getName());
         self::assertSame('/tx_cart/' . $pdfType . '_pdf/', $file->getParentFolder()->getIdentifier());
+        self::assertStringStartsWith('%PDF-', $file->getContents());
+    }
+
+    #[Test]
+    public function generatesTheCreditNoteAndAttachesItToTheRefund(): void
+    {
+        $this->importPHPDataSet(__DIR__ . '/../../Fixtures/Refund.php');
+        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        self::assertInstanceOf(OrderItem::class, $orderItem);
+        $refund = $this->get(RefundRepository::class)->findByUid(1);
+        self::assertInstanceOf(Refund::class, $refund);
+
+        $this->get(EventDispatcherInterface::class)->dispatch(
+            new GenerateDocumentEvent($orderItem, Refund::DOCUMENT_TYPE, $refund)
+        );
+
+        $pdfs = $this->get(CreditNotePdfRepository::class)->findByRefund($refund);
+        self::assertCount(1, $pdfs);
+        $file = $pdfs[0]->getOriginalFile();
+        self::assertSame('GS-2026-0003.pdf', $file->getName());
+        self::assertSame('/tx_cart/credit_note_pdf/', $file->getParentFolder()->getIdentifier());
         self::assertStringStartsWith('%PDF-', $file->getContents());
     }
 }

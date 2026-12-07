@@ -46,6 +46,7 @@ each type of PDF:
 *  **Shopping Cart - Cart Pdf - Order PDF** (``extcode/cart-pdf-order-pdf``)
 *  **Shopping Cart - Cart Pdf - Invoice PDF** (``extcode/cart-pdf-invoice-pdf``)
 *  **Shopping Cart - Cart Pdf - Delivery PDF** (``extcode/cart-pdf-delivery-pdf``)
+*  **Shopping Cart - Cart Pdf - Credit Note PDF** (``extcode/cart-pdf-credit-note-pdf``)
 
 The sets of the PDF types depend on ``extcode/cart-pdf``, so it is enough to
 add the sets of the required PDF types to the site.
@@ -54,7 +55,8 @@ add the sets of the required PDF types to the site.
 
 #. Select one or more of **Shopping Cart - Cart Pdf - Order PDF**,
    **Shopping Cart - Cart Pdf - Invoice PDF**,
-   **Shopping Cart - Cart Pdf - Delivery PDF** at the field *Sets for this Site*.
+   **Shopping Cart - Cart Pdf - Delivery PDF**,
+   **Shopping Cart - Cart Pdf - Credit Note PDF** at the field *Sets for this Site*.
 
 Alternatively, add the sets to the ``dependencies`` in the
 :file:`config/sites/<site>/config.yaml` of your site:
@@ -66,6 +68,7 @@ Alternatively, add the sets to the ``dependencies`` in the
      - extcode/cart-pdf-order-pdf
      - extcode/cart-pdf-invoice-pdf
      - extcode/cart-pdf-delivery-pdf
+     - extcode/cart-pdf-credit-note-pdf
 
 Include static TypoScript
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -78,4 +81,4 @@ Include static TypoScript
 
 #. Select **Shopping Cart - Cart Pdf** at the field *Include static (from extensions):*
 
-#. Select one or more of **Shopping Cart - Cart Pdf - Order PDF**, **Shopping Cart - Cart Pdf - Invoice PDF**, **Shopping Cart - Cart Pdf - Delivery PDF** at the field *Include static (from extensions):*
+#. Select one or more of **Shopping Cart - Cart Pdf - Order PDF**, **Shopping Cart - Cart Pdf - Invoice PDF**, **Shopping Cart - Cart Pdf - Delivery PDF**, **Shopping Cart - Cart Pdf - Credit Note PDF** at the field *Include static (from extensions):*

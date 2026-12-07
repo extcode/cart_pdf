@@ -1,0 +1,18 @@
+<f:variable name="taxClass" value="{taxClasses.{line.taxClassUid}}"/>
+<tr>
+    <td width="28mm" style="border: 1px solid #ededed;">
+        <f:translate key="LLL:EXT:cart/Resources/Private/Language/locallang_db.xlf:tx_cart_domain_model_order_refund_line.type.{line.type.value}"/>
+    </td>
+    <td width="74mm" style="border: 1px solid #ededed;">
+        {line.title}
+    </td>
+    <td width="13mm" style="border: 1px solid #ededed; text-align: right;">
+        <f:if condition="{line.count}">{line.count}</f:if>
+    </td>
+    <td width="26mm" style="border: 1px solid #ededed; text-align: right;">
+        <f:translate key="LLL:EXT:cart/Resources/Private/Language/locallang.xlf:tx_cart.tax_vat.value" arguments="{0: taxClass.value}"/>
+    </td>
+    <td width="26mm" style="border: 1px solid #ededed; text-align: right;">
+        <f:format.currency>{line.gross}</f:format.currency> <f:format.raw>{orderItem.currency}</f:format.raw>
+    </td>
+</tr>

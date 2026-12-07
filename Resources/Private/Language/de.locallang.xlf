@@ -3,6 +3,18 @@
     <file source-language="en" target-language="de" datatype="plaintext" original="messages" date="2026-11-16T12:00:00Z" product-name="cart_pdf">
         <header/>
         <body>
+            <trans-unit id="tx_cartpdf.credit_note">
+                <source>Credit note</source>
+                <target>Gutschrift</target>
+            </trans-unit>
+            <trans-unit id="tx_cartpdf.credit_note.invoice_reference">
+                <source>Corrects the invoice %1$s of %2$s</source>
+                <target>Korrektur der Rechnung %1$s vom %2$s</target>
+            </trans-unit>
+            <trans-unit id="tx_cartpdf.credit_note.total_gross">
+                <source>Credited amount (gross)</source>
+                <target>Gutschriftbetrag (brutto)</target>
+            </trans-unit>
             <trans-unit id="tx_cartpdf.order.brought_forward">
                 <source>Brought forward from page %s</source>
                 <target>Übertrag von Seite %s</target>

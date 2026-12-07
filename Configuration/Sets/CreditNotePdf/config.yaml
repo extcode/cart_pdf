@@ -1,0 +1,4 @@
+name: extcode/cart-pdf-credit-note-pdf
+label: Shopping Cart - Cart Pdf - Credit Note PDF
+dependencies:
+  - extcode/cart-pdf

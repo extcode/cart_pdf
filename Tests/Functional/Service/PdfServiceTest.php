@@ -11,8 +11,11 @@ namespace Extcode\CartPdf\Tests\Functional\Service;
  * LICENSE file that was distributed with this source code.
  */
 
+use Codappix\Typo3PhpDatasets\PhpDataSet;
 use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\CartPdf\Service\PdfService;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -49,6 +52,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/BaseDatabase.php');
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItem.php');
+        $this->importPHPDataSet(__DIR__ . '/../Fixtures/Refund.php');
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
             ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
@@ -431,6 +435,75 @@ final class PdfServiceTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function creditNoteIsAValidPdfWithOnePage(): void
+    {
+        $pdfContent = $this->renderCreditNote();
+
+        self::assertStringStartsWith('%PDF-', $pdfContent);
+        self::assertCount(1, $this->parsePdf($pdfContent)->getPages());
+    }
+
+    #[Test]
+    public function creditNoteContainsItsNumberAndDateAndReferencesTheInvoice(): void
+    {
+        $text = $this->extractText($this->renderCreditNote());
+
+        self::assertStringContainsString('Credit note Credit note number: GS-2026-0003', $text);
+        self::assertStringContainsString('Corrects the invoice RE-2026-0042 of 12.11.2026', $text);
+        self::assertStringContainsString('Order Number: ORD-2026-0815', $text);
+        self::assertStringContainsString('Musterstadt, den 20.11.2026', $text);
+        self::assertStringContainsString('Müller & Söhne GmbH', $text);
+    }
+
+    #[Test]
+    public function creditNoteContainsTheLinesOfTheRefundInsteadOfTheProductsOfTheOrder(): void
+    {
+        $text = $this->extractText($this->renderCreditNote());
+
+        self::assertStringContainsString('Type Title Count Tax class Gross', $text);
+        self::assertStringContainsString('Product Größenverstellbarer Bürostuhl „Ägäis“ 1 VAT (19 %) 499,00 €', $text);
+        self::assertStringContainsString('Shipping Standardversand VAT (19 %) 4,90 €', $text);
+        self::assertStringNotContainsString('CABLE-USB-C', $text);
+        self::assertStringNotContainsString('998,00 €', $text);
+    }
+
+    #[Test]
+    public function creditNoteContainsTheAmountsOfTheRefund(): void
+    {
+        $text = $this->extractText($this->renderCreditNote());
+
+        self::assertStringContainsString('Net 423,45 €', $text);
+        self::assertStringContainsString('VAT (19 %) 80,45 €', $text);
+        self::assertStringContainsString('Credited amount (gross) 503,90 €', $text);
+        self::assertStringNotContainsString('1.022,89 €', $text);
+    }
+
+    #[Test]
+    public function creditNoteWithManyLinesShowsSubtotalAndBroughtForwardOnEachPage(): void
+    {
+        $lines = [];
+        for ($uid = 3; $uid <= 60; $uid++) {
+            $lines[] = ['uid' => $uid, 'pid' => 1, 'refund' => 1, 'type' => 'free', 'title' => 'Goodwill ' . $uid, 'gross' => 1.00, 'net' => 0.84, 'tax' => 0.16, 'tax_class' => 1];
+        }
+        (new PhpDataSet())->import(['tx_cart_domain_model_order_refund_line' => $lines]);
+
+        $pdfContent = $this->renderCreditNote('many-lines');
+
+        $pages = $this->parsePdf($pdfContent)->getPages();
+        self::assertGreaterThan(1, count($pages));
+        $firstPage = $this->normalizeText($pages[0]->getText());
+        $secondPage = $this->normalizeText($pages[1]->getText());
+        preg_match_all('/VAT \(19 %\) ([\d.]+,\d{2}) €/u', $firstPage, $amounts);
+        $subtotal = $this->formatAmount(array_sum(array_map(
+            static fn(string $amount): float => (float)str_replace(['.', ','], ['', '.'], $amount),
+            $amounts[1]
+        )));
+        self::assertStringContainsString('Subtotal ' . $subtotal . ' €', $firstPage);
+        self::assertStringContainsString('Brought forward from page 1 ' . $subtotal . ' €', $secondPage);
+        self::assertStringContainsString('Credited amount (gross)', $this->normalizeText(end($pages)->getText()));
+    }
+
+    #[Test]
     public function orderIsAValidPdfWithOnePage(): void
     {
         $pdfContent = $this->renderDocument('order');
@@ -542,6 +615,17 @@ final class PdfServiceTest extends FunctionalTestCase
     {
         $pdfContent = $this->get(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? $documentType : $documentType . '-' . $scenario);
+
+        return $pdfContent;
+    }
+
+    private function renderCreditNote(string $scenario = ''): string
+    {
+        $refund = $this->get(RefundRepository::class)->findByUid(1);
+        self::assertInstanceOf(Refund::class, $refund);
+
+        $pdfContent = $this->get(PdfService::class)->renderDocumentOfSubject($this->getOrderItem(), $refund);
+        $this->keepAsArtifact($pdfContent, $scenario === '' ? 'creditNote' : 'creditNote-' . $scenario);
 
         return $pdfContent;
     }

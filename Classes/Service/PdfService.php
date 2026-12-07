@@ -12,7 +12,10 @@ namespace Extcode\CartPdf\Service;
  */
 
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
-use Extcode\Cart\Domain\Model\Order\Product;
+use Extcode\Cart\Domain\Model\Order\TaxClass;
+use Extcode\Cart\Domain\Order\Document\DocumentSubject;
+use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
+use Extcode\CartPdf\Domain\Model\Dto\CartRows;
 use Extcode\CartPdf\Domain\Model\Dto\PdfDemand;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -21,8 +24,9 @@ use TYPO3\CMS\Core\View\ViewFactoryInterface;
 use TYPO3\CMS\Core\View\ViewInterface;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManager;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
+use TYPO3\CMS\Extbase\Reflection\ObjectAccess;
 
-readonly class PdfService implements DocumentRenderServiceInterface
+readonly class PdfService implements DocumentRenderServiceInterface, DocumentSubjectRenderServiceInterface
 {
     private array $configuration;
     private array $viewSettings;
@@ -95,7 +99,22 @@ readonly class PdfService implements DocumentRenderServiceInterface
 
     public function renderDocument(OrderItem $orderItem, string $pdfType): string
     {
+        return $this->renderPdf($orderItem, $pdfType, null);
+    }
+
+    public function renderDocumentOfSubject(OrderItem $orderItem, DocumentSubject $documentSubject): string
+    {
+        return $this->renderPdf($orderItem, $documentSubject->getDocumentType(), $documentSubject);
+    }
+
+    private function renderPdf(OrderItem $orderItem, string $pdfType, ?DocumentSubject $documentSubject): string
+    {
         $pdfType .= 'Pdf';
+        $documentVariables = ['orderItem' => $orderItem];
+        if ($documentSubject !== null) {
+            $documentVariables['documentSubject'] = $documentSubject;
+            $documentVariables['taxClasses'] = $this->getTaxClassesByUid($orderItem);
+        }
         $pdfSettings = $this->configuration[$pdfType] ?? [];
         $pdfSettings = is_array($pdfSettings) ? $pdfSettings : [];
         $pdfDemand = PdfDemand::createFromSettings($pdfSettings);
@@ -201,7 +220,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
         if (is_array($pdfSettings['letterhead']['html'] ?? null)) {
             foreach ($pdfSettings['letterhead']['html'] as $partName => $partConfig) {
                 $templatePath = '/' . ucfirst($pdfType) . '/Letterhead/';
-                $assignToView = ['orderItem' => $orderItem];
+                $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
                 $pdf->writeHtmlCellWithConfig($content, $partConfig);
             }
@@ -210,18 +229,18 @@ readonly class PdfService implements DocumentRenderServiceInterface
         if (is_array($pdfSettings['body']['before']['html'] ?? null)) {
             foreach ($pdfSettings['body']['before']['html'] as $partName => $partConfig) {
                 $templatePath = '/' . ucfirst($pdfType) . '/Body/Before/';
-                $assignToView = ['orderItem' => $orderItem];
+                $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
                 $pdf->writeHtmlCellWithConfigOnOnePage($content, $partConfig);
             }
         }
 
-        $this->renderCart($pdf, $orderItem, $pdfType);
+        $this->renderCart($pdf, $orderItem, $documentVariables, $pdfType, $documentSubject);
 
         if (is_array($pdfSettings['body']['after']['html'] ?? null)) {
             foreach ($pdfSettings['body']['after']['html'] as $partName => $partConfig) {
                 $templatePath = '/' . ucfirst($pdfType) . '/Body/After/';
-                $assignToView = ['orderItem' => $orderItem];
+                $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
                 $pdf->writeHtmlCellWithConfigOnOnePage($content, $partConfig);
             }
@@ -258,8 +277,16 @@ readonly class PdfService implements DocumentRenderServiceInterface
         }
     }
 
-    private function renderCart(TcpdfWrapper $pdf, OrderItem $orderItem, string $pdfType): void
-    {
+    /**
+     * @param array<string, mixed> $variables
+     */
+    private function renderCart(
+        TcpdfWrapper $pdf,
+        OrderItem $orderItem,
+        array $variables,
+        string $pdfType,
+        ?DocumentSubject $documentSubject,
+    ): void {
         $config = $this->configuration[$pdfType]['body']['order'] ?? [];
         $config['height'] = 0;
 
@@ -267,19 +294,23 @@ readonly class PdfService implements DocumentRenderServiceInterface
             $config['spacingY'] = 5;
         }
 
-        $headerOut = $this->renderCartHeader($orderItem, $pdfType);
-        $rowsOut = $this->renderCartRows($orderItem, $pdfType);
-        $summaryOut = $this->renderCartSummary($orderItem, $pdfType);
+        $cartRows = $documentSubject === null
+            ? CartRows::ofOrderItem($orderItem)
+            : CartRows::ofDocumentSubject($documentSubject);
 
-        $this->renderCartPaginated($pdf, $orderItem, $pdfType, $config, $headerOut, $rowsOut, $summaryOut);
+        $headerOut = $this->renderCartHeader($variables, $pdfType);
+        $rowsOut = $this->renderCartRows($variables, $pdfType, $cartRows);
+        $summaryOut = $this->renderCartSummary($orderItem, $variables, $pdfType, $documentSubject);
+
+        $this->renderCartPaginated($pdf, $variables, $pdfType, $cartRows, $config, $headerOut, $rowsOut, $summaryOut);
     }
 
     /**
-     * Splits the products into one table per page. Each table but the last
-     * ends with the subtotal (Order/Subtotal.html, option pageSubtotal), the
-     * last one with the summary of the order (Order/Summary.html). Each table
-     * but the first starts with the amount brought forward from the previous
-     * page (Order/BroughtForward.html, option pageBroughtForward).
+     * Splits the rows, e.g. the products, into one table per page. Each table
+     * but the last ends with the subtotal (Order/Subtotal.html, option
+     * pageSubtotal), the last one with the summary (Order/Summary.html). Each
+     * table but the first starts with the amount brought forward from the
+     * previous page (Order/BroughtForward.html, option pageBroughtForward).
      *
      * The summary is never split and never stands alone: if it does not fit
      * below the last product, this product moves to the next page as well.
@@ -290,18 +321,20 @@ readonly class PdfService implements DocumentRenderServiceInterface
      * and counts up or down from there. Products can differ in height, so the
      * number of the previous page is not guaranteed to fit.
      *
+     * @param array<string, mixed> $variables
      * @param list<string> $rowsOut
      */
     private function renderCartPaginated(
         TcpdfWrapper $pdf,
-        OrderItem $orderItem,
+        array $variables,
         string $pdfType,
+        CartRows $cartRows,
         array $config,
         string $headerOut,
         array $rowsOut,
         string $summaryOut,
     ): void {
-        $products = array_values($orderItem->getProducts()->toArray());
+        $items = $cartRows->items;
         $total = count($rowsOut);
         $withSubtotal = !empty($config['pageSubtotal']);
         $withBroughtForward = !empty($config['pageBroughtForward']);
@@ -321,9 +354,10 @@ readonly class PdfService implements DocumentRenderServiceInterface
             if ($withBroughtForward && $start > 0) {
                 $openingOut = $this->renderCartPageRow(
                     'BroughtForward',
-                    $orderItem,
+                    $variables,
                     $pdfType,
-                    array_slice($products, 0, $start),
+                    $cartRows,
+                    array_slice($items, 0, $start),
                     ['previousPage' => $previousPage]
                 );
             }
@@ -339,7 +373,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
                 $openingOut,
                 array_slice($rowsOut, $start, $count),
                 $withSubtotal
-                    ? $this->renderCartPageRow('Subtotal', $orderItem, $pdfType, array_slice($products, 0, $start + $count))
+                    ? $this->renderCartPageRow('Subtotal', $variables, $pdfType, $cartRows, array_slice($items, 0, $start + $count))
                     : ''
             );
             $measure = fn(int $count): ?float => $pdf->measureHtmlCellWithConfig($pageTable($count), $config);
@@ -448,28 +482,32 @@ readonly class PdfService implements DocumentRenderServiceInterface
         return '<table cellpadding="3">' . $headerOut . $openingOut . implode('', $rowsOut) . $closingOut . '</table>';
     }
 
-    private function renderCartHeader(OrderItem $orderItem, string $pdfType): string
+    /**
+     * @param array<string, mixed> $variables
+     */
+    private function renderCartHeader(array $variables, string $pdfType): string
     {
         $view = $this->createView();
-        $view->assign('orderItem', $orderItem);
+        $view->assignMultiple($variables);
         $header = $view->render('/' . ucfirst($pdfType) . '/Order/Header');
 
         return trim(preg_replace('~[\\n]+~', '', $header));
     }
 
     /**
+     * @param array<string, mixed> $variables
      * @return list<string>
      */
-    private function renderCartRows(OrderItem $orderItem, string $pdfType): array
+    private function renderCartRows(array $variables, string $pdfType, CartRows $cartRows): array
     {
         $view = $this->createView();
-        $view->assign('orderItem', $orderItem);
+        $view->assignMultiple($variables);
 
         $rowsOut = [];
 
-        foreach ($orderItem->getProducts() as $product) {
-            $view->assign('product', $product);
-            $rowOut = $view->render('/' . ucfirst($pdfType) . '/Order/Product');
+        foreach ($cartRows->items as $item) {
+            $view->assign($cartRows->itemVariable, $item);
+            $rowOut = $view->render('/' . ucfirst($pdfType) . '/Order/' . $cartRows->template);
 
             $rowsOut[] = trim(preg_replace('~[\\n]+~', '', $rowOut));
         }
@@ -478,45 +516,87 @@ readonly class PdfService implements DocumentRenderServiceInterface
     }
 
     /**
-     * Renders a row of the product table with the sum of the given products:
+     * Renders a row of the table with the sum of the given rows:
      * Order/Subtotal.html at the end of each page but the last one, and
      * Order/BroughtForward.html at the start of each page but the first one.
      *
      * @param 'Subtotal'|'BroughtForward' $templateName
-     * @param list<Product> $products the products up to this row
      * @param array<string, mixed> $variables
+     * @param list<object> $items the items up to this row
+     * @param array<string, mixed> $pageVariables
      */
     private function renderCartPageRow(
         string $templateName,
-        OrderItem $orderItem,
+        array $variables,
         string $pdfType,
-        array $products,
-        array $variables = [],
+        CartRows $cartRows,
+        array $items,
+        array $pageVariables = [],
     ): string {
         $subtotal = ['net' => 0.0, 'gross' => 0.0];
-        foreach ($products as $product) {
-            $subtotal['net'] += $product->getNet();
-            $subtotal['gross'] += $product->getGross();
+        foreach ($items as $item) {
+            $subtotal['net'] += (float)ObjectAccess::getProperty($item, 'net');
+            $subtotal['gross'] += (float)ObjectAccess::getProperty($item, 'gross');
         }
 
         $view = $this->createView();
         $view->assign('orderSettings', $this->configuration[$pdfType]['body']['order']);
-        $view->assign('orderItem', $orderItem);
-        $view->assign('products', $products);
-        $view->assign('subtotal', $subtotal);
         $view->assignMultiple($variables);
+        $view->assign($cartRows->itemsVariable, $items);
+        $view->assign('subtotal', $subtotal);
+        $view->assignMultiple($pageVariables);
         $rowOut = $view->render('/' . ucfirst($pdfType) . '/Order/' . $templateName);
 
         return trim(preg_replace('~[\\n]+~', '', $rowOut));
     }
 
-    private function renderCartSummary(OrderItem $orderItem, string $pdfType): string
-    {
+    /**
+     * @param array<string, mixed> $variables
+     */
+    private function renderCartSummary(
+        OrderItem $orderItem,
+        array $variables,
+        string $pdfType,
+        ?DocumentSubject $documentSubject,
+    ): string {
         $view = $this->createView();
         $view->assign('orderSettings', $this->configuration[$pdfType]['body']['order']);
-        $view->assign('orderItem', $orderItem);
+        $view->assignMultiple($variables);
+        if ($documentSubject instanceof Refund) {
+            $view->assign('taxes', $this->summarizeTaxesOfRefund($orderItem, $documentSubject));
+        }
         $summaryOut = $view->render('/' . ucfirst($pdfType) . '/Order/Summary');
 
         return trim(preg_replace('~[\\n]+~', '', $summaryOut));
+    }
+
+    /**
+     * @return list<array{taxClass: ?TaxClass, tax: float}>
+     */
+    private function summarizeTaxesOfRefund(OrderItem $orderItem, Refund $refund): array
+    {
+        $taxClasses = $this->getTaxClassesByUid($orderItem);
+
+        $taxes = [];
+        foreach ($refund->lines as $line) {
+            $taxes[$line->taxClassUid] ??= ['taxClass' => $taxClasses[$line->taxClassUid] ?? null, 'tax' => 0.0];
+            $taxes[$line->taxClassUid]['tax'] += $line->tax;
+        }
+        ksort($taxes);
+
+        return array_values($taxes);
+    }
+
+    /**
+     * @return array<int, TaxClass>
+     */
+    private function getTaxClassesByUid(OrderItem $orderItem): array
+    {
+        $taxClasses = [];
+        foreach ($orderItem->getTaxClass() as $taxClass) {
+            $taxClasses[(int)$taxClass->getUid()] = $taxClass;
+        }
+
+        return $taxClasses;
     }
 }

@@ -1,0 +1,26 @@
+<tr>
+    <td colspan="4" style="border: 1px solid #ededed; border-top: 3px solid #ededed; text-align: right;">
+        <f:translate key="LLL:EXT:cart/Resources/Private/Language/locallang_db.xlf:tx_cart_domain_model_order_refund.net"/>
+    </td>
+    <td style="border: 1px solid #ededed; border-top: 3px solid #ededed; text-align: right;">
+        <f:format.currency>{documentSubject.net}</f:format.currency> <f:format.raw>{orderItem.currency}</f:format.raw>
+    </td>
+</tr>
+<f:for each="{taxes}" as="tax">
+    <tr>
+        <td colspan="4" style="border: 1px solid #ededed; text-align: right;">
+            <f:translate key="LLL:EXT:cart/Resources/Private/Language/locallang.xlf:tx_cart.tax_vat.value" arguments="{0: tax.taxClass.value}"/>
+        </td>
+        <td style="border: 1px solid #ededed; text-align: right;">
+            <f:format.currency>{tax.tax}</f:format.currency> <f:format.raw>{orderItem.currency}</f:format.raw>
+        </td>
+    </tr>
+</f:for>
+<tr>
+    <td colspan="4" style="border: 1px solid #ededed; text-align: right;">
+        <b><f:translate key="LLL:EXT:cart_pdf/Resources/Private/Language/locallang.xlf:tx_cartpdf.credit_note.total_gross"/></b>
+    </td>
+    <td style="border: 1px solid #ededed; text-align: right;">
+        <b><f:format.currency>{documentSubject.gross}</f:format.currency> <f:format.raw>{orderItem.currency}</f:format.raw></b>
+    </td>
+</tr>

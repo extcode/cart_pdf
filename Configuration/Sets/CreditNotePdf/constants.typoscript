@@ -1,0 +1,6 @@
+plugin.tx_cartpdf {
+    creditNotePdf {
+        storageRepository = 1
+        storageFolder = tx_cart/credit_note_pdf
+    }
+}
