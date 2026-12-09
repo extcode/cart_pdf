@@ -9,12 +9,26 @@
    :local:
    :depth: 1
 
+9.1.0
+-----
+
+Compatibility
+~~~~~~~~~~~~~
+
+*  extcode/cart ^12.9 (was ^12.2)
+
 Features
-^^^^^^^^
+~~~~~~~~
+
+*  :doc:`#79 - Render credit notes for refunds <Feature-79-RenderCreditNotesForRefunds>`
+
+Bugfixes
+~~~~~~~~
+
+*  Use the configured font in header and footer (`#78 <https://github.com/extcode/cart_pdf/pull/78>`__)
 
 .. toctree::
-   :maxdepth: 1
-   :titlesonly:
+   :hidden:
    :glob:
 
-   Feature-*
+   *-*
