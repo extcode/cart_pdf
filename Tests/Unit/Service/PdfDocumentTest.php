@@ -11,6 +11,7 @@ namespace Extcode\CartPdf\Tests\Unit\Service;
  * LICENSE file that was distributed with this source code.
  */
 
+use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
 use Extcode\CartPdf\Service\PageMargins;
 use Extcode\CartPdf\Service\PdfDocument;
@@ -68,6 +69,32 @@ final class PdfDocumentTest extends UnitTestCase
 
         self::assertSame([''], $this->extractPageTexts($subject));
         self::assertSame(self::TOP_MARGIN, $subject->getY());
+    }
+
+    #[Test]
+    public function measureHtmlUsesTheLineHeightOfTheLayout(): void
+    {
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(lineHeight: 2.0), 'helvetica', '', 10.0);
+        $subject->addPage();
+
+        self::assertEqualsWithDelta(10 * 2.0 * 25.4 / 72, $subject->measureHtml('content', []), 0.001);
+    }
+
+    #[Test]
+    public function writeHtmlAppliesTheStylesheetOfTheLayout(): void
+    {
+        $subject = new PdfDocument(
+            new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN),
+            new PdfLayout(css: 'span { text-transform: uppercase; }'),
+            'helvetica',
+            '',
+            10.0
+        );
+        $subject->addPage();
+
+        $subject->writeHtml('<span>content</span>', []);
+
+        self::assertSame(['CONTENT'], $this->extractPageTexts($subject));
     }
 
     #[Test]
@@ -214,7 +241,7 @@ final class PdfDocumentTest extends UnitTestCase
     #[Test]
     public function unknownFontThrowsMissingFontException(): void
     {
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), 'missingfont', '', 10.0);
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), 'missingfont', '', 10.0);
 
         $this->expectException(MissingFontException::class);
 
@@ -229,7 +256,7 @@ final class PdfDocumentTest extends UnitTestCase
     public function fontIsLoadedFromTheFontPath(): void
     {
         $fontPath = $this->createFontPathWithFont('cartpdftest');
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), 'cartpdftest', '', 10.0, $fontPath);
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), 'cartpdftest', '', 10.0, $fontPath);
         $subject->addPage();
 
         $subject->writeHtml('Custom font', []);
@@ -256,7 +283,7 @@ final class PdfDocumentTest extends UnitTestCase
 
     private function createSubject(): PdfDocument
     {
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), 'helvetica', '', 10.0);
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), 'helvetica', '', 10.0);
         $subject->addPage();
 
         return $subject;

@@ -26,6 +26,7 @@ Features
 ~~~~~~~~
 
 *  :doc:`#84 - Configurable font path <Feature-84-ConfigurableFontPath>`
+*  :doc:`#84 - Configurable layout and stylesheets <Feature-84-ConfigurableLayoutAndStylesheets>`
 
 .. toctree::
    :hidden:

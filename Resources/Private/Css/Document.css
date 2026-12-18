@@ -1,0 +1,8 @@
+/*
+ * Styles for all HTML parts of the documents. tc-lib-pdf supports a subset
+ * of CSS, see https://github.com/tecnickcom/tc-lib-pdf.
+ * Add an own stylesheet with plugin.tx_cartpdf.<type>.stylesheets.
+ */
+th {
+    text-align: left;
+}
