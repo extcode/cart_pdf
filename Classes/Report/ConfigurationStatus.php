@@ -12,7 +12,6 @@ namespace Extcode\CartPdf\Report;
  */
 
 use Extcode\CartPdf\Configuration\Check\ConfigurationChecker;
-use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 use TYPO3\CMS\Reports\Status;
 use TYPO3\CMS\Reports\StatusProviderInterface;
 
@@ -28,7 +27,7 @@ final readonly class ConfigurationStatus implements StatusProviderInterface
 
     public function getLabel(): string
     {
-        return 'Cart PDF';
+        return 'Cart PDF: configuration';
     }
 
     /**
@@ -36,16 +35,6 @@ final readonly class ConfigurationStatus implements StatusProviderInterface
      */
     public function getStatus(): array
     {
-        $statuses = [];
-        foreach ($this->configurationChecker->check() as $result) {
-            $statuses[$result->title] = new Status(
-                $result->title,
-                $result->severity === ContextualFeedbackSeverity::OK ? 'OK' : sprintf('%d problem(s)', count($result->problems)),
-                implode('<br>', array_map(htmlspecialchars(...), $result->problems)),
-                $result->severity,
-            );
-        }
-
-        return $statuses;
+        return CheckResultStatuses::fromResults($this->configurationChecker->check());
     }
 }

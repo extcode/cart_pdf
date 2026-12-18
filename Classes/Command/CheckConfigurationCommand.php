@@ -15,10 +15,8 @@ use Extcode\CartPdf\Configuration\Check\ConfigurationChecker;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 
 #[AsCommand(
     name: 'cart_pdf:check',
@@ -32,31 +30,8 @@ final class CheckConfigurationCommand extends Command
         parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption(
-            'no-http',
-            null,
-            InputOption::VALUE_NONE,
-            'Does not request a probe file to check whether the documents in a public storage can be accessed from outside.'
-        );
-    }
-
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
-
-        $hasErrors = false;
-        foreach ($this->configurationChecker->check(!$input->getOption('no-http')) as $result) {
-            $hasErrors = $hasErrors || $result->severity === ContextualFeedbackSeverity::ERROR;
-            $message = $result->title . ($result->problems === [] ? '' : ":\n - " . implode("\n - ", $result->problems));
-            match ($result->severity) {
-                ContextualFeedbackSeverity::ERROR => $io->error($message),
-                ContextualFeedbackSeverity::WARNING => $io->warning($message),
-                default => $io->writeln('<info>OK</info> ' . $message),
-            };
-        }
-
-        return $hasErrors ? Command::FAILURE : Command::SUCCESS;
+        return CheckResultWriter::write(new SymfonyStyle($input, $output), $this->configurationChecker->check());
     }
 }
