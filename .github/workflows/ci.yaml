@@ -187,10 +187,16 @@ jobs:
       - name: Run functional tests
         run: Build/Scripts/phpunit.sh functional
 
-      - name: Upload rendered PDFs
+      - name: Install poppler, ImageMagick and the TeX Gyre fonts
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils imagemagick fonts-texgyre
+
+      - name: Compare documents with the reference images
+        run: Build/Scripts/compare-documents.sh
+
+      - name: Upload rendered PDFs and differences
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rendered-pdfs-php-${{ matrix.php-version }}
-          path: .Build/test-artifacts/pdf/
+          path: .Build/test-artifacts/
           if-no-files-found: warn
