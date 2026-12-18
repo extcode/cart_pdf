@@ -11,7 +11,7 @@
                interlink-shortcode="extcode/cart-pdf"
     />
     <project title="Cart Pdf"
-             release="9.1.0"
+             release="9.1.1"
              version="9.1"
              copyright="2018 - 2026"
     />
