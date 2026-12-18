@@ -14,27 +14,18 @@ namespace Extcode\CartPdf\Service;
 use Com\Tecnick\Pdf\Font\Exception as FontException;
 use Com\Tecnick\Pdf\Tcpdf;
 use Composer\InstalledVersions;
+use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
 
 /**
  * A PDF document in DIN A4 portrait, measured in millimeters, which is
  * written from top to bottom with HTML parts.
  *
- * The defaults (cell padding, line height, line width) are the ones of
- * TCPDF 6, which rendered the documents up to cart_pdf 8, so templates
- * keep their layout.
+ * Line height, line width, cell padding and the stylesheet of the HTML parts
+ * are given by the layout.
  */
 final class PdfDocument
 {
-    private const CELL_HEIGHT_RATIO = 1.25;
-
-    private const CELL_PADDING_HORIZONTAL = 1.000125;
-
-    private const LINE_WIDTH = 0.2;
-
-    // TCPDF 6 rendered th like td.
-    private const DEFAULT_CSS = 'th { font-weight: normal; text-align: left; }';
-
     private readonly Tcpdf $pdf;
 
     private float $positionX;
@@ -50,6 +41,7 @@ final class PdfDocument
      */
     public function __construct(
         private readonly PageMargins $margins,
+        private readonly PdfLayout $layout,
         private readonly string $font,
         private readonly string $fontStyle,
         float $fontSize,
@@ -58,7 +50,7 @@ final class PdfDocument
     ) {
         $this->pdf = new Tcpdf('mm', true, false, true, '', null, $this->getFileOptions($resourcePaths));
         $this->pdf->setDefaultCellMargin(0.0, 0.0, 0.0, 0.0);
-        $this->setCellPadding(self::CELL_PADDING_HORIZONTAL);
+        $this->setCellPadding($this->layout->cellPadding);
         $this->fontSize = $fontSize;
         $this->positionX = $margins->left;
         $this->positionY = $margins->top;
@@ -122,7 +114,7 @@ final class PdfDocument
     public function drawLine(float $x1, float $y1, float $x2, float $y2, ?float $width = null): void
     {
         $this->pdf->page->addContent($this->pdf->graph->getLine($x1, $y1, $x2, $y2, [
-            'lineWidth' => $width ?? self::LINE_WIDTH,
+            'lineWidth' => $width ?? $this->layout->lineWidth,
             'lineColor' => $this->drawColor,
         ]));
     }
@@ -213,7 +205,7 @@ final class PdfDocument
             $this->positionY = $positionY;
             $decorate($page, $pageCount);
         }
-        $this->setCellPadding(self::CELL_PADDING_HORIZONTAL);
+        $this->setCellPadding($this->layout->cellPadding);
 
         $this->pdf->setCurrentPage($currentPage);
         $this->positionX = $positionX;
@@ -264,14 +256,16 @@ final class PdfDocument
     private function wrapHtml(string $content, array $config): string
     {
         $alignments = ['L' => 'left', 'C' => 'center', 'R' => 'right'];
-        $style = 'line-height:' . self::CELL_HEIGHT_RATIO . ';';
+        $style = 'line-height:' . $this->layout->lineHeight . ';';
         $align = $config['align'] ?? 'L';
         if (is_string($align) && isset($alignments[$align])) {
             $style .= 'text-align:' . $alignments[$align] . ';';
         }
 
         // Left open on purpose: a closing tag adds the spacing after a block.
-        return '<style>' . self::DEFAULT_CSS . '</style><div style="' . $style . '">' . $content;
+        $stylesheet = $this->layout->css === '' ? '' : '<style>' . $this->layout->css . '</style>';
+
+        return $stylesheet . '<div style="' . $style . '">' . $content;
     }
 
     /**
