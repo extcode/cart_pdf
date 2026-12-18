@@ -184,10 +184,36 @@ let
     '';
   };
 
+  projectTestDocuments = pkgs.writeShellApplication {
+    name = "project-test-documents";
+    runtimeInputs = [
+      pkgs.imagemagick
+      pkgs.poppler-utils
+    ];
+    text = ''
+      export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
+      "$PROJECT_ROOT/Build/Scripts/compare-documents.sh"
+    '';
+  };
+
+  projectTestDocumentsUpdate = pkgs.writeShellApplication {
+    name = "project-test-documents-update";
+    runtimeInputs = [
+      pkgs.imagemagick
+      pkgs.poppler-utils
+    ];
+    text = ''
+      export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
+      "$PROJECT_ROOT/Build/Scripts/compare-documents.sh" --update
+    '';
+  };
+
 in pkgs.mkShell {
   name = "TYPO3 Extension cart";
   buildInputs = [
+    pkgs.imagemagick
     pkgs.libxml2
+    pkgs.poppler-utils
     pkgs.typos
     pkgs.yamllint
     php
@@ -205,10 +231,13 @@ in pkgs.mkShell {
     projectPhpstan
     projectTestUnit
     projectTestFunctional
+    projectTestDocuments
+    projectTestDocumentsUpdate
   ];
 
   shellHook = ''
     export PROJECT_ROOT="$(pwd)"
+    export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
 
     export typo3DatabaseDriver=pdo_sqlite
   '';
