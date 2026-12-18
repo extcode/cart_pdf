@@ -96,3 +96,9 @@ files. cart_pdf allows the project directory, the public directory, the
 ``fontPath`` and the directories of the files configured in TypoScript, e.g.
 the logo. Images in templates have to be located in one of these
 directories and are referenced by their absolute path.
+
+Check the fonts
+===============
+
+The :ref:`configuration-check` shows whether the fonts of all document types
+can be loaded.

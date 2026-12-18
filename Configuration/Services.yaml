@@ -28,3 +28,8 @@ services:
 
   Extcode\CartPdf\Service\FileService:
     public: true
+
+  Extcode\CartPdf\Configuration\Check\ConfigurationChecker:
+    public: true
+
+  Extcode\CartPdf\Command\CheckConfigurationCommand: ~
