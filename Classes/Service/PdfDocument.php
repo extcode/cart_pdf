@@ -14,6 +14,7 @@ namespace Extcode\CartPdf\Service;
 use Com\Tecnick\Pdf\Font\Exception as FontException;
 use Com\Tecnick\Pdf\Tcpdf;
 use Composer\InstalledVersions;
+use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
 
@@ -32,26 +33,18 @@ final class PdfDocument
 
     private float $positionY;
 
-    private float $fontSize;
-
-    private string $drawColor = 'black';
-
     /**
      * @param list<string> $resourcePaths directories, from which templates may embed files, e.g. images
      */
     public function __construct(
         private readonly PageMargins $margins,
         private readonly PdfLayout $layout,
-        private readonly string $font,
-        private readonly string $fontStyle,
-        float $fontSize,
-        private readonly string $fontPath = '',
+        private readonly PdfFont $font,
         array $resourcePaths = [],
     ) {
         $this->pdf = new Tcpdf('mm', true, false, true, '', null, $this->getFileOptions($resourcePaths));
         $this->pdf->setDefaultCellMargin(0.0, 0.0, 0.0, 0.0);
         $this->setCellPadding($this->layout->cellPadding);
-        $this->fontSize = $fontSize;
         $this->positionX = $margins->left;
         $this->positionY = $margins->top;
     }
@@ -71,7 +64,7 @@ final class PdfDocument
             $this->pdf->addPage();
         }
 
-        $this->selectFont($this->fontSize);
+        $this->selectFont($this->font->size);
         $this->positionX = $this->margins->left;
         $this->positionY = $this->margins->top;
     }
@@ -106,16 +99,11 @@ final class PdfDocument
         return $this->getPageHeight() - $this->margins->bottom - $this->positionY;
     }
 
-    public function setDrawColor(int $red, int $green, int $blue): void
-    {
-        $this->drawColor = sprintf('rgb(%d,%d,%d)', $red, $green, $blue);
-    }
-
     public function drawLine(float $x1, float $y1, float $x2, float $y2, ?float $width = null): void
     {
         $this->pdf->page->addContent($this->pdf->graph->getLine($x1, $y1, $x2, $y2, [
             'lineWidth' => $width ?? $this->layout->lineWidth,
-            'lineColor' => $this->drawColor,
+            'lineColor' => $this->layout->drawColor,
         ]));
     }
 
@@ -200,7 +188,7 @@ final class PdfDocument
         $this->setCellPadding(0.0);
         for ($page = 1; $page <= $pageCount; $page++) {
             $this->pdf->setCurrentPage($page - 1);
-            $this->selectFont($this->fontSize);
+            $this->selectFont($this->font->size);
             $this->positionX = $this->margins->left;
             $this->positionY = $positionY;
             $decorate($page, $pageCount);
@@ -289,12 +277,12 @@ final class PdfDocument
      */
     private function withFontSizeOf(array $config, callable $write): mixed
     {
-        $fontSize = $this->fontSize;
+        $fontSize = $this->font->size;
         if (!empty($config['fontSize']) && is_numeric($config['fontSize'])) {
             $fontSize = (float)$config['fontSize'];
         }
 
-        if ($fontSize === $this->fontSize) {
+        if ($fontSize === $this->font->size) {
             return $write();
         }
 
@@ -302,19 +290,19 @@ final class PdfDocument
         try {
             return $write();
         } finally {
-            $this->selectFont($this->fontSize);
+            $this->selectFont($this->font->size);
         }
     }
 
     private function selectFont(float $size): void
     {
-        $family = strtolower($this->font);
-        $style = strtoupper($this->fontStyle);
+        $family = $this->font->family;
+        $style = $this->font->style;
 
         try {
             $font = $this->pdf->font->insert($this->pdf->pon, $family, $style, $size, null, null, $this->findFontFile($family, $style));
         } catch (FontException $exception) {
-            throw MissingFontException::forFont($family, $style, $this->fontPath, $exception);
+            throw MissingFontException::forFont($family, $style, $this->font->path, $exception);
         }
 
         $this->pdf->page->addContent($font['out']);
@@ -322,11 +310,11 @@ final class PdfDocument
 
     private function findFontFile(string $family, string $style): string
     {
-        if ($this->fontPath === '') {
+        if ($this->font->path === '') {
             return '';
         }
 
-        $fontFile = rtrim($this->fontPath, '/') . '/' . $family . strtolower($style) . '.json';
+        $fontFile = rtrim($this->font->path, '/') . '/' . $family . strtolower($style) . '.json';
 
         return is_readable($fontFile) ? $fontFile : '';
     }
@@ -345,8 +333,8 @@ final class PdfDocument
         if (defined('K_PATH_FONTS') && is_string(K_PATH_FONTS)) {
             $paths[] = K_PATH_FONTS;
         }
-        if ($this->fontPath !== '') {
-            $paths[] = $this->fontPath;
+        if ($this->font->path !== '') {
+            $paths[] = $this->font->path;
         }
 
         $allowedPaths = [];

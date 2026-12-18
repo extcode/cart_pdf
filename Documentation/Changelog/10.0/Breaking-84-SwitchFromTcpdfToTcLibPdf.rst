@@ -60,6 +60,10 @@ Migration
 
 *  Generate the fonts, see :ref:`fonts`. Convert own fonts with the tools of
    tc-lib-pdf-font and configure their directory with ``fontPath``.
+*  Create a ``PdfDocument`` with ``PageMargins``,
+   ``\Extcode\CartPdf\Domain\Model\Dto\PdfLayout`` and
+   ``\Extcode\CartPdf\Domain\Model\Dto\PdfFont``, both can be created from
+   the TypoScript settings of a document type with ``createFromSettings()``.
 *  Replace the usage of ``TcpdfWrapper`` with ``PdfDocument``: e.g.
    ``writeHtmlCellWithConfig()`` with ``writeHtml()``,
    ``writeHtmlCellWithConfigOnOnePage()`` with ``writeHtmlOnOnePage()``,
