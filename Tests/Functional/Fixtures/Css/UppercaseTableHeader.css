@@ -1,0 +1,6 @@
+/*
+ * A multi-line comment, which must not hide the following rule.
+ */
+th {
+    text-transform: uppercase;
+}

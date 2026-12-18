@@ -5,10 +5,21 @@ plugin.tx_cartpdf {
 
         debug = 0
 
-        # Optional: font (e.g. Helvetica) and fontStyle
+        # Optional: font (e.g. Helvetica) and fontStyle, fontPath (e.g. EXT:site_package/Resources/Private/Fonts/)
         fontSize = 10
 
         # Optional: drawColor (e.g. 0,0,0)
+
+        # Line height as a factor of the font size, width of lines without an own
+        # style.width and left and right padding of the HTML parts, in mm
+        lineHeight = 1.25
+        lineWidth = 0.2
+        cellPadding = 1
+
+        # Stylesheets for all HTML parts, add an own one with a higher key
+        stylesheets {
+            10 = EXT:cart_pdf/Resources/Private/Css/Document.css
+        }
 
         enableFoldMarks = 1
         enableAddressFieldMarks = 1

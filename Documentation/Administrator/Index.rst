@@ -14,4 +14,6 @@ Information about the installation and configuration of the extension.
    :titlesonly:
 
     Installation/Index
+    Fonts/Index
+    ConfigurationCheck/Index
     Configuration/Index
