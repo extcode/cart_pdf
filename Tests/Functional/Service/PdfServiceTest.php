@@ -18,8 +18,11 @@ use Extcode\CartPdf\Service\PdfService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\StreamReader;
 use Smalot\PdfParser\Document;
 use Smalot\PdfParser\Parser;
+use Smalot\PdfParser\PDFObject;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
@@ -134,6 +137,79 @@ final class PdfServiceTest extends FunctionalTestCase
         self::assertStringContainsString('Muster GmbH * Musterstraße 0 * 00000 Musterstadt', $text);
         self::assertStringContainsString('Seite 1 von 1', $text);
         self::assertStringContainsString('Mit freundlichen Grüßen', $text);
+    }
+
+    #[Test]
+    public function invoiceAppliesAnOwnStylesheetAfterTheStylesheetOfCartPdf(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+        ]);
+
+        $text = $this->extractText($this->renderDocument('invoice', 'with-own-stylesheet'));
+
+        self::assertStringContainsString('STOCK KEEPING UNIT', $text);
+    }
+
+    #[Test]
+    public function invoiceWithMissingStylesheetThrowsException(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->renderDocument('invoice');
+    }
+
+    /**
+     * cart_einvoice turns the invoice into a PDF/A-3 with an embedded
+     * e-invoice. PDF/A requires all fonts to be embedded, which the PDF/A
+     * fonts like pdfahelvetica are.
+     */
+    #[Test]
+    public function invoiceWithPdfaFontEmbedsAllFonts(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.font = pdfahelvetica',
+            'module.tx_cartpdf.invoicePdf.font = pdfahelvetica',
+        ]);
+
+        $fonts = $this->parsePdf($this->renderDocument('invoice', 'with-pdfa-font'))->getObjectsByType('Font');
+
+        self::assertNotEmpty($fonts);
+        foreach ($fonts as $font) {
+            $baseFont = (string)$font->getHeader()->get('BaseFont');
+            $descriptor = $font->getHeader()->get('FontDescriptor');
+            self::assertInstanceOf(PDFObject::class, $descriptor, 'Font ' . $baseFont . ' has a font descriptor.');
+            $descriptorHeader = $descriptor->getHeader();
+            self::assertTrue(
+                $descriptorHeader->has('FontFile') || $descriptorHeader->has('FontFile2') || $descriptorHeader->has('FontFile3'),
+                'Font ' . $baseFont . ' is embedded.'
+            );
+        }
+    }
+
+    /**
+     * cart_einvoice imports the pages of the invoice with FPDI, whose free
+     * parser does not support all compression techniques of PDF.
+     */
+    #[Test]
+    public function invoiceCanBeImportedWithFpdi(): void
+    {
+        $fpdi = new Fpdi();
+
+        $pageCount = $fpdi->setSourceFile(StreamReader::createByString($this->renderDocument('invoice')));
+        for ($pageNumber = 1; $pageNumber <= $pageCount; $pageNumber++) {
+            $fpdi->AddPage();
+            $fpdi->useTemplate($fpdi->importPage($pageNumber));
+        }
+
+        self::assertSame(1, $pageCount);
+        self::assertStringStartsWith('%PDF-', $fpdi->Output('S'));
     }
 
     /**

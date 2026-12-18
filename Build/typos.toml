@@ -4,3 +4,7 @@ extend-exclude = [
     "Build/xliff-core-1.2-strict.xsd",
     "Build/xml.xsd",
 ]
+
+[default.extend-words]
+# Font "TeX Gyre Heros"
+Heros = "Heros"
