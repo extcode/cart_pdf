@@ -42,6 +42,9 @@ cart_pdf renders the documents with its maintained successor
 *  The columns of the outer table in the footer templates have a width of
    ``33%`` each. tc-lib-pdf distributes columns without width by their
    content.
+*  The headings of tables (``th``) are bold, as tc-lib-pdf renders them by
+   default. The stylesheet of cart_pdf aligns them left. TCPDF 6 rendered
+   them like the other cells.
 
 The TypoScript configuration is unchanged. The documents look like before,
 small differences in the spacing are possible.

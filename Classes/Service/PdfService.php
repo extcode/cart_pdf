@@ -14,6 +14,7 @@ namespace Extcode\CartPdf\Service;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Model\Order\Product;
 use Extcode\CartPdf\Domain\Model\Dto\PdfDemand;
+use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -104,6 +105,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
 
         $pdf = new PdfDocument(
             $this->createPageMargins($pdfSettings),
+            PdfLayout::createFromSettings($pdfSettings),
             (string)($pdfSettings['font'] ?? '') ?: 'helvetica',
             (string)($pdfSettings['fontStyle'] ?? ''),
             (float)($pdfSettings['fontSize'] ?? 0) ?: 8.0,
