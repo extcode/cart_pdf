@@ -40,6 +40,11 @@
             "typo3/class-alias-loader": true,
             "sbuerk/typo3-cmscomposerinstallers-testingframework-bridge": true
         },
+        "audit": {
+            "ignore": {
+                "PKSA-2q83-1815-s24b": "tcpdf 6 gets no fix, cart_pdf switches to tc-lib-pdf with a new major version"
+            }
+        },
         "lock": false
     },
     "extra": {
