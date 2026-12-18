@@ -9,6 +9,14 @@
    :local:
    :depth: 1
 
+9.1.1
+-----
+
+Deprecations
+~~~~~~~~~~~~
+
+*  :doc:`#84 - tcpdf 6 without security fixes <Deprecation-84-Tcpdf6WithoutSecurityFixes>`
+
 9.1.0
 -----
 
