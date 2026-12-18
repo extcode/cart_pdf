@@ -17,27 +17,23 @@ use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
 use Extcode\CartPdf\Service\PageMargins;
 use Extcode\CartPdf\Service\PdfDocument;
-use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
-use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Resource\ResourceStorage;
 use TYPO3\CMS\Core\Resource\StorageRepository;
-use TYPO3\CMS\Core\Site\Entity\Site;
-use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 
 /**
  * Checks the configuration of the documents of all sites the way they are
- * rendered: e.g. a font is checked by adding a page with it.
+ * rendered: e.g. a font is checked by adding a page with it. Nothing is
+ * written and nothing is requested, so the check can run before a new
+ * release goes live.
  */
 final readonly class ConfigurationChecker
 {
     public const FONTS_DOCUMENTATION = 'https://docs.typo3.org/p/extcode/cart-pdf/main/en-us/Administrator/Fonts/Index.html';
 
     public function __construct(
-        private SiteFinder $siteFinder,
-        private ConfigurationManagerInterface $configurationManager,
+        private DocumentTypeConfigurations $documentTypeConfigurations,
         private StorageRepository $storageRepository,
     ) {}
 
@@ -47,14 +43,11 @@ final readonly class ConfigurationChecker
     public function check(): array
     {
         $results = [$this->checkGeneratedFonts()];
-
-        foreach ($this->siteFinder->getAllSites() as $site) {
-            foreach ($this->getDocumentTypeSettings($site) as $documentType => $settings) {
-                $results[] = CheckResult::fromProblems(
-                    sprintf('Site "%s": %s', $site->getIdentifier(), $documentType),
-                    $this->checkDocumentType($settings),
-                );
-            }
+        foreach ($this->documentTypeConfigurations->findAll() as $documentTypeConfiguration) {
+            $results[] = CheckResult::fromProblems(
+                $documentTypeConfiguration->getTitle(),
+                $this->checkDocumentType($documentTypeConfiguration->settings),
+            );
         }
 
         return $results;
@@ -75,34 +68,6 @@ final readonly class ConfigurationChecker
         return new CheckResult($title, ContextualFeedbackSeverity::WARNING, [
             'The fonts have not been generated. Generate them after each composer install, see ' . self::FONTS_DOCUMENTATION,
         ]);
-    }
-
-    /**
-     * The documents are rendered in the backend with the configuration of the
-     * page, so the configuration of the root page of the site is checked.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    private function getDocumentTypeSettings(Site $site): array
-    {
-        $this->configurationManager->setRequest(
-            (new ServerRequest('https://localhost/typo3/'))
-                ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-                ->withQueryParams(['id' => $site->getRootPageId()])
-        );
-        $configuration = $this->configurationManager->getConfiguration(
-            ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK,
-            'CartPdf'
-        );
-
-        $documentTypeSettings = [];
-        foreach ($configuration as $key => $settings) {
-            if (is_string($key) && str_ends_with($key, 'Pdf') && is_array($settings) && $settings !== []) {
-                $documentTypeSettings[$key] = $settings;
-            }
-        }
-
-        return $documentTypeSettings;
     }
 
     /**

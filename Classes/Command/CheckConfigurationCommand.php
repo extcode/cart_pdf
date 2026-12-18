@@ -17,7 +17,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 
 #[AsCommand(
     name: 'cart_pdf:check',
@@ -33,19 +32,6 @@ final class CheckConfigurationCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
-
-        $hasErrors = false;
-        foreach ($this->configurationChecker->check() as $result) {
-            $hasErrors = $hasErrors || $result->severity === ContextualFeedbackSeverity::ERROR;
-            $message = $result->title . ($result->problems === [] ? '' : ":\n - " . implode("\n - ", $result->problems));
-            match ($result->severity) {
-                ContextualFeedbackSeverity::ERROR => $io->error($message),
-                ContextualFeedbackSeverity::WARNING => $io->warning($message),
-                default => $io->writeln('<info>OK</info> ' . $message),
-            };
-        }
-
-        return $hasErrors ? Command::FAILURE : Command::SUCCESS;
+        return CheckResultWriter::write(new SymfonyStyle($input, $output), $this->configurationChecker->check());
     }
 }

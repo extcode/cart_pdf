@@ -30,6 +30,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 #[CoversClass(ConfigurationStatus::class)]
 final class ConfigurationCheckerTest extends FunctionalTestCase
 {
+    use SiteWithDocumentFolders;
     use TestingFramework;
 
     protected array $coreExtensionsToLoad = [
@@ -41,41 +42,16 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
         'extcode/cart-pdf',
     ];
 
-    private const DOCUMENT_TYPES = ['order', 'invoice', 'delivery'];
-
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BaseDatabase.php');
-        $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BackendUserAndFileStorage.php');
-        $this->setUpBackendUser(1);
-
-        foreach (self::DOCUMENT_TYPES as $documentType) {
-            GeneralUtility::mkdir_deep($this->instancePath . '/fileadmin/tx_cart/' . $documentType . '_pdf');
-        }
-
-        GeneralUtility::mkdir_deep($this->instancePath . '/typo3conf/sites/main');
-        GeneralUtility::writeFile(
-            $this->instancePath . '/typo3conf/sites/main/config.yaml',
-            implode("\n", [
-                'rootPageId: 1',
-                'base: \'https://localhost/\'',
-                'languages:',
-                '  - languageId: 0',
-                '    title: English',
-                '    locale: en_US.UTF-8',
-                '    base: /',
-                '',
-            ])
-        );
+        $this->setUpSiteWithDocumentFolders();
     }
 
     #[Test]
     public function documentTypesOfTheSitesAreOkWithTheDefaultConfiguration(): void
     {
-        $results = $this->check();
-
         self::assertSame(
             [
                 'Fonts of tecnickcom/tc-lib-pdf-font' => ContextualFeedbackSeverity::OK,
@@ -83,7 +59,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
                 'Site "main": invoicePdf' => ContextualFeedbackSeverity::OK,
                 'Site "main": deliveryPdf' => ContextualFeedbackSeverity::OK,
             ],
-            array_map(static fn(CheckResult $result): ContextualFeedbackSeverity => $result->severity, $results)
+            array_map(static fn(CheckResult $result): ContextualFeedbackSeverity => $result->severity, $this->check())
         );
     }
 
@@ -191,17 +167,5 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
         }
 
         return $results;
-    }
-
-    /**
-     * @param list<string> $lines
-     */
-    private function addTypoScript(array $lines): void
-    {
-        $this->getConnectionPool()->getConnectionForTable('sys_template')->update(
-            'sys_template',
-            ['config' => implode(PHP_EOL, $lines)],
-            ['uid' => 1]
-        );
     }
 }
