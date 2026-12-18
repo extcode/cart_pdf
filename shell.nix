@@ -191,6 +191,7 @@ let
       pkgs.poppler-utils
     ];
     text = ''
+      export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
       "$PROJECT_ROOT/Build/Scripts/compare-documents.sh"
     '';
   };
@@ -202,6 +203,7 @@ let
       pkgs.poppler-utils
     ];
     text = ''
+      export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
       "$PROJECT_ROOT/Build/Scripts/compare-documents.sh" --update
     '';
   };
@@ -235,6 +237,7 @@ in pkgs.mkShell {
 
   shellHook = ''
     export PROJECT_ROOT="$(pwd)"
+    export SUBSTITUTE_FONTS_PATH="${pkgs.gyre-fonts}/share/fonts/opentype"
 
     export typo3DatabaseDriver=pdo_sqlite
   '';

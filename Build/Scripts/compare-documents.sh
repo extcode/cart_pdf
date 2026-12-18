@@ -20,6 +20,8 @@
 #                         or "convert" (version 6)
 #   THRESHOLD             tolerated difference in brightness, defaults to "25%"
 #   MAX_DIFFERENT_PIXELS  tolerated number of different pixels, defaults to "10"
+#   SUBSTITUTE_FONTS_PATH directory of the TeX Gyre fonts, defaults to the one of the
+#                         Ubuntu package fonts-texgyre
 
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
@@ -28,6 +30,7 @@ PDFINFO_BIN="${PDFINFO_BIN:-pdfinfo}"
 MAGICK_BIN="${MAGICK_BIN:-$(command -v magick || echo convert)}"
 THRESHOLD="${THRESHOLD:-25%}"
 MAX_DIFFERENT_PIXELS="${MAX_DIFFERENT_PIXELS:-10}"
+SUBSTITUTE_FONTS_PATH="${SUBSTITUTE_FONTS_PATH:-/usr/share/texmf/fonts/opentype/public/tex-gyre}"
 
 readonly RESOLUTION=72
 readonly ARTIFACT_PATH="${PROJECT_ROOT}/.Build/test-artifacts/pdf"
@@ -45,6 +48,32 @@ if ! compgen -G "${ARTIFACT_PATH}/*.pdf" > /dev/null; then
     exit 1
 fi
 
+# The core fonts Helvetica, Times and Courier are not embedded into the PDF,
+# poppler renders them with a substitute font found by fontconfig. The
+# substitute depends on the fonts of the system, so only the TeX Gyre fonts
+# are offered.
+configureSubstituteFonts() {
+    if [ ! -f "${SUBSTITUTE_FONTS_PATH}/texgyreheros-regular.otf" ]; then
+        echo "Missing the TeX Gyre fonts in ${SUBSTITUTE_FONTS_PATH}, install fonts-texgyre or set SUBSTITUTE_FONTS_PATH." >&2
+        exit 1
+    fi
+
+    local fontconfigPath="${PROJECT_ROOT}/.Build/test-artifacts/fontconfig"
+    mkdir -p "${fontconfigPath}"
+    cat > "${fontconfigPath}/fonts.conf" <<FONTCONFIG
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+    <dir>${SUBSTITUTE_FONTS_PATH}</dir>
+    <cachedir>${fontconfigPath}/cache</cachedir>
+    <alias binding="same"><family>Helvetica</family><prefer><family>TeX Gyre Heros</family></prefer></alias>
+    <alias binding="same"><family>Times</family><prefer><family>TeX Gyre Termes</family></prefer></alias>
+    <alias binding="same"><family>Courier</family><prefer><family>TeX Gyre Cursor</family></prefer></alias>
+</fontconfig>
+FONTCONFIG
+    export FONTCONFIG_FILE="${fontconfigPath}/fonts.conf"
+}
+
 renderPages() {
     local pdf="$1" targetPath="$2"
     local name pageCount page
@@ -56,6 +85,7 @@ renderPages() {
     done
 }
 
+configureSubstituteFonts
 rm -rf "${RENDERED_PATH}" "${DIFF_PATH}"
 mkdir -p "${RENDERED_PATH}" "${DIFF_PATH}"
 for pdf in "${ARTIFACT_PATH}"/*.pdf; do

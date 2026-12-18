@@ -187,8 +187,8 @@ jobs:
       - name: Run functional tests
         run: Build/Scripts/phpunit.sh functional
 
-      - name: Install poppler and ImageMagick
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils imagemagick
+      - name: Install poppler, ImageMagick and the TeX Gyre fonts
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils imagemagick fonts-texgyre
 
       - name: Compare documents with the reference images
         run: Build/Scripts/compare-documents.sh
