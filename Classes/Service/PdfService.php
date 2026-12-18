@@ -14,6 +14,7 @@ namespace Extcode\CartPdf\Service;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Model\Order\Product;
 use Extcode\CartPdf\Domain\Model\Dto\PdfDemand;
+use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\ApplicationType;
@@ -106,18 +107,11 @@ readonly class PdfService implements DocumentRenderServiceInterface
         $pdf = new PdfDocument(
             $this->createPageMargins($pdfSettings),
             PdfLayout::createFromSettings($pdfSettings),
-            (string)($pdfSettings['font'] ?? '') ?: 'helvetica',
-            (string)($pdfSettings['fontStyle'] ?? ''),
-            (float)($pdfSettings['fontSize'] ?? 0) ?: 8.0,
-            $this->resolveFontPath($pdfSettings),
+            PdfFont::createFromSettings($pdfSettings),
             $this->collectResourcePaths($pdfSettings),
         );
         $pdf->addPage();
 
-        if (!empty($pdfSettings['drawColor'])) {
-            [$red, $green, $blue] = array_map(intval(...), explode(',', (string)$pdfSettings['drawColor']) + [0, 0, 0]);
-            $pdf->setDrawColor($red, $green, $blue);
-        }
         $this->renderMarker($pdf, $pdfDemand);
 
         if (is_array($pdfSettings['letterhead']['html'] ?? null)) {
@@ -177,19 +171,6 @@ readonly class PdfService implements DocumentRenderServiceInterface
             $hasHeader ? 15.0 : 10.0,
             $hasFooter ? ((float)($pdfSettings['footer']['margin'] ?? 0) ?: 25.0) : 20.0,
         );
-    }
-
-    /**
-     * @param array<string, mixed> $pdfSettings
-     */
-    private function resolveFontPath(array $pdfSettings): string
-    {
-        $fontPath = (string)($pdfSettings['fontPath'] ?? '');
-        if ($fontPath === '') {
-            return '';
-        }
-
-        return GeneralUtility::getFileAbsFileName($fontPath);
     }
 
     /**
