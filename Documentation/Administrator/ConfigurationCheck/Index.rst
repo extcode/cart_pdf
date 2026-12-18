@@ -16,7 +16,12 @@ are rendered:
 *  whether the stylesheets and the files configured in TypoScript, e.g. the
    logo, exist,
 *  whether the storage folder of the documents exists and the storage is
-   writable.
+   writable,
+*  whether the documents can be downloaded from outside, see
+   :ref:`protect-the-documents`. For a public storage, a probe file is stored
+   in the folder, requested via the base URL of the site and deleted again.
+   The check reports an error, if the probe file can be downloaded, and a
+   warning, if the request fails, e.g. without access to the domain.
 
 The TypoScript configuration of the backend module of the root page of each
 site is checked, as the documents are rendered in the backend with it.
@@ -38,3 +43,6 @@ Command
 The command fails with a problem in the configuration, e.g. to check the fonts
 after a deployment. Missing generated fonts are only a warning, as they are
 not needed if all document types use fonts of their ``fontPath``.
+
+The option ``--no-http`` skips the request of the probe file, documents in a
+public storage are then reported as warning.
