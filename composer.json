@@ -60,6 +60,8 @@
         "friendsofphp/php-cs-fixer": "^3.59",
         "helmich/typo3-typoscript-lint": "^3.2",
         "phpstan/phpstan": "^2.1",
+        "setasign/fpdf": "^1.8",
+        "setasign/fpdi": "^2.6",
         "smalot/pdfparser": "^2.12",
         "typo3/testing-framework": "^9.3"
     },
