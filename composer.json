@@ -40,11 +40,6 @@
             "typo3/class-alias-loader": true,
             "sbuerk/typo3-cmscomposerinstallers-testingframework-bridge": true
         },
-        "audit": {
-            "ignore": {
-                "PKSA-2q83-1815-s24b": "tcpdf 6 gets no fix, cart_pdf switches to tc-lib-pdf with a new major version"
-            }
-        },
         "lock": false
     },
     "extra": {
@@ -58,7 +53,7 @@
         "ext-fileinfo": "*",
         "typo3/cms-core": "^13.4",
         "extcode/cart": "^11.9.1",
-        "tecnickcom/tcpdf": "^6.7"
+        "tecnickcom/tc-lib-pdf": "^8.93"
     },
     "require-dev": {
         "codappix/typo3-php-datasets": "^2.0",
@@ -69,6 +64,13 @@
         "typo3/testing-framework": "^9.3"
     },
     "scripts": {
+        "post-install-cmd": [
+            "@project:fonts"
+        ],
+        "post-update-cmd": [
+            "@project:fonts"
+        ],
+        "project:fonts": "Build/Scripts/fonts.sh",
         "project:cgl": "Build/Scripts/cgl.sh",
         "project:cgl:fix": "Build/Scripts/cgl.sh --fix",
         "project:lint": [
