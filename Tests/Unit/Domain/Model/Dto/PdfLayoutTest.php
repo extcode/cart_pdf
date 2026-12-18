@@ -29,6 +29,7 @@ final class PdfLayoutTest extends UnitTestCase
         self::assertSame(PdfLayout::DEFAULT_LINE_WIDTH, $layout->lineWidth);
         self::assertSame(PdfLayout::DEFAULT_CELL_PADDING, $layout->cellPadding);
         self::assertSame('', $layout->css);
+        self::assertSame(PdfLayout::DEFAULT_DRAW_COLOR, $layout->drawColor);
     }
 
     #[Test]
@@ -38,11 +39,13 @@ final class PdfLayoutTest extends UnitTestCase
             'lineHeight' => '1.5',
             'lineWidth' => '0.3',
             'cellPadding' => '0',
+            'drawColor' => '255, 0,10',
         ]);
 
         self::assertSame(1.5, $layout->lineHeight);
         self::assertSame(0.3, $layout->lineWidth);
         self::assertSame(0.0, $layout->cellPadding);
+        self::assertSame('rgb(255,0,10)', $layout->drawColor);
     }
 
     public static function invalidValueDataProvider(): \Generator
@@ -60,10 +63,12 @@ final class PdfLayoutTest extends UnitTestCase
             'lineHeight' => $value,
             'lineWidth' => $value,
             'cellPadding' => $value,
+            'drawColor' => $value,
         ]);
 
         self::assertSame(PdfLayout::DEFAULT_LINE_HEIGHT, $layout->lineHeight);
         self::assertSame(PdfLayout::DEFAULT_LINE_WIDTH, $layout->lineWidth);
         self::assertSame(PdfLayout::DEFAULT_CELL_PADDING, $layout->cellPadding);
+        self::assertSame(PdfLayout::DEFAULT_DRAW_COLOR, $layout->drawColor);
     }
 }
