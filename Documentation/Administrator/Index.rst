@@ -15,4 +15,5 @@ Information about the installation and configuration of the extension.
 
     Installation/Index
     Fonts/Index
+    ConfigurationCheck/Index
     Configuration/Index

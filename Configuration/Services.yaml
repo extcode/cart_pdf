@@ -43,3 +43,8 @@ services:
 
   Extcode\CartPdf\Service\DocumentSubjectFileWriterService:
     public: true
+
+  Extcode\CartPdf\Configuration\Check\ConfigurationChecker:
+    public: true
+
+  Extcode\CartPdf\Command\CheckConfigurationCommand: ~
