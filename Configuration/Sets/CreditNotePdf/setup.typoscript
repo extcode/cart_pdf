@@ -5,7 +5,7 @@ plugin.tx_cartpdf {
 
         debug = 0
 
-        # Optional: font (e.g. Helvetica) and fontStyle
+        # Optional: font (e.g. Helvetica) and fontStyle, fontPath (e.g. EXT:site_package/Resources/Private/Fonts/)
         fontSize = 10
 
         # Optional: drawColor (e.g. 0,0,0)

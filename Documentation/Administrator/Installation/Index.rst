@@ -16,19 +16,13 @@ In your composer based TYPO3 project root, just do
 
 ``composer require extcode/cart-pdf``.
 
-.. attention::
-
-   Composer blocks the installation of ``tecnickcom/tcpdf`` 6 because of a
-   security advisory without fix. Until cart_pdf switches to
-   ``tecnickcom/tc-lib-pdf``, ignore the advisory in the root
-   ``composer.json`` of the project, see
-   :doc:`../../Changelog/9.1/Deprecation-84-Tcpdf6WithoutSecurityFixes`.
+Then generate the fonts for the PDF library, see :ref:`fonts`.
 
 Installation from TYPO3 Extension Repository (TER)
 --------------------------------------------------
 
-An installation from TER is not possible because tecnickcom/tcpdf will be installed as a dependency.
-Installing  external packages is not provided by the extension manager.
+An installation from TER is not possible because tecnickcom/tc-lib-pdf will be installed as a dependency.
+Installing external packages is not provided by the extension manager.
 
 Latest version from git
 -----------------------
