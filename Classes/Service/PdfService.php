@@ -17,6 +17,7 @@ use Extcode\Cart\Domain\Order\Document\DocumentSubject;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
 use Extcode\CartPdf\Domain\Model\Dto\CartRows;
 use Extcode\CartPdf\Domain\Model\Dto\PdfDemand;
+use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\View\ViewFactoryData;
@@ -119,102 +120,20 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
         $pdfSettings = is_array($pdfSettings) ? $pdfSettings : [];
         $pdfDemand = PdfDemand::createFromSettings($pdfSettings);
 
-        $pdf = TcpdfWrapper::createWithTypeAndSettings(
-            $pdfType,
-            $this->configuration,
+        $pdf = new PdfDocument(
+            $this->createPageMargins($pdfSettings),
+            (string)($pdfSettings['font'] ?? '') ?: 'helvetica',
+            (string)($pdfSettings['fontStyle'] ?? ''),
+            (float)($pdfSettings['fontSize'] ?? 0) ?: 8.0,
+            $this->resolveFontPath($pdfSettings),
+            $this->collectResourcePaths($pdfSettings),
         );
-
-        foreach ($pdfSettings['header']['html'] ?? [] as $partName => $partConfig) {
-            $assignToView = [];
-            if ($partName === 'page') {
-                $assignToView['numPage'] = $pdf->getAliasNumPage();
-                $assignToView['numPages'] = $pdf->getAliasNbPages();
-            }
-
-            $content = $this->renderView(
-                $pdfSettings['header']['html'][$partName]['templatePath'],
-                $partName,
-                $partConfig,
-                $assignToView,
-            );
-
-            $pdf->addHeaderPart($content, $partConfig);
-        }
-
-        foreach ($pdfSettings['footer']['html'] ?? [] as $partName => $partConfig) {
-            $assignToView = [];
-            if ($partName === 'page') {
-                $assignToView['numPage'] = $pdf->getAliasNumPage();
-                $assignToView['numPages'] = $pdf->getAliasNbPages();
-            }
-
-            $content = $this->renderView(
-                $pdfSettings['footer']['html'][$partName]['templatePath'],
-                $partName,
-                $partConfig,
-                $assignToView,
-            );
-
-            $pdf->addFooterPart($content, $partConfig);
-        }
-
-        if (empty($pdfSettings['header'])) {
-            $pdf->setPrintHeader(false);
-        } else {
-            if (!empty($pdfSettings['header']['margin'])) {
-                $pdf->setHeaderMargin((int)$pdfSettings['header']['margin']);
-                $pdf->setMargins(PDF_MARGIN_LEFT, (float)$pdfSettings['header']['margin'], PDF_MARGIN_RIGHT);
-            } else {
-                $pdf->setMargins(PDF_MARGIN_LEFT, PDF_MARGIN_TOP, PDF_MARGIN_RIGHT);
-            }
-        }
-
-        if (empty($pdfSettings['footer'])) {
-            $pdf->setPrintFooter(false);
-        } else {
-            if (!empty($pdfSettings['footer']['margin'])) {
-                $pdf->setFooterMargin((int)$pdfSettings['footer']['margin']);
-                $pdf->setAutoPageBreak(true, (int)$pdfSettings['footer']['margin']);
-            } else {
-                $pdf->setAutoPageBreak(true, PDF_MARGIN_BOTTOM);
-            }
-        }
-
-        $font = 'Helvetica';
-
-        if (!empty($pdfSettings['font'])) {
-            $font = $pdfSettings['font'];
-        }
-
-        $fontStyle = '';
-
-        if (!empty($pdfSettings['fontStyle'])) {
-            $fontStyle = $pdfSettings['fontStyle'];
-        }
-
-        $fontSize = 8;
-
-        if (!empty($pdfSettings['fontSize'])) {
-            $fontSize = $pdfSettings['fontSize'];
-        }
-
-        // The font is set before the first page: TCPDF starts each page and
-        // writes header and footer with the font active at that time, its
-        // default Helvetica otherwise. So a font like pdfahelvetica (embedded,
-        // for PDF/A) is used on every part of the page.
-        $pdf->setFont($font, $fontStyle, $fontSize);
-        $pdf->setHeaderFont([$font, $fontStyle, $fontSize]);
-        $pdf->setFooterFont([$font, $fontStyle, $fontSize]);
-
-        $pdf->AddPage();
-
-        $colorArray = [0, 0, 0];
+        $pdf->addPage();
 
         if (!empty($pdfSettings['drawColor'])) {
-            $colorArray = explode(',', $pdfSettings['drawColor']);
+            [$red, $green, $blue] = array_map(intval(...), explode(',', (string)$pdfSettings['drawColor']) + [0, 0, 0]);
+            $pdf->setDrawColor($red, $green, $blue);
         }
-
-        $pdf->setDrawColorArray($colorArray);
         $this->renderMarker($pdf, $pdfDemand);
 
         if (is_array($pdfSettings['letterhead']['html'] ?? null)) {
@@ -222,7 +141,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
                 $templatePath = '/' . ucfirst($pdfType) . '/Letterhead/';
                 $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
-                $pdf->writeHtmlCellWithConfig($content, $partConfig);
+                $pdf->writeHtml($content, $partConfig);
             }
         }
 
@@ -231,7 +150,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
                 $templatePath = '/' . ucfirst($pdfType) . '/Body/Before/';
                 $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
-                $pdf->writeHtmlCellWithConfigOnOnePage($content, $partConfig);
+                $pdf->writeHtmlOnOnePage($content, $partConfig);
             }
         }
 
@@ -242,38 +161,135 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
                 $templatePath = '/' . ucfirst($pdfType) . '/Body/After/';
                 $assignToView = $documentVariables;
                 $content = $this->renderView($templatePath, $partName, $partConfig, $assignToView);
-                $pdf->writeHtmlCellWithConfigOnOnePage($content, $partConfig);
+                $pdf->writeHtmlOnOnePage($content, $partConfig);
             }
         }
 
-        return $pdf->Output(dest: 'S');
+        if (!empty($pdfSettings['header'])) {
+            $headerMargin = (float)($pdfSettings['header']['margin'] ?? 0);
+            $this->renderPageDecoration($pdf, $pdfSettings['header'], $headerMargin);
+        }
+        if (!empty($pdfSettings['footer'])) {
+            $footerMargin = (float)($pdfSettings['footer']['margin'] ?? 0);
+            $this->renderPageDecoration($pdf, $pdfSettings['footer'], $pdf->getPageHeight() - $footerMargin);
+        }
+
+        return $pdf->output();
     }
 
-    private function renderMarker(TcpdfWrapper $pdf, PdfDemand $pdfDemand): void
+    /**
+     * The margins of TCPDF 6, which rendered the documents up to cart_pdf 9.
+     *
+     * @param array<string, mixed> $pdfSettings
+     */
+    private function createPageMargins(array $pdfSettings): PageMargins
+    {
+        $hasHeader = !empty($pdfSettings['header']);
+        $hasFooter = !empty($pdfSettings['footer']);
+
+        return new PageMargins(
+            $hasHeader ? 15.0 : 10.0,
+            $hasHeader ? ((float)($pdfSettings['header']['margin'] ?? 0) ?: 27.0) : 10.0,
+            $hasHeader ? 15.0 : 10.0,
+            $hasFooter ? ((float)($pdfSettings['footer']['margin'] ?? 0) ?: 25.0) : 20.0,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $pdfSettings
+     */
+    private function resolveFontPath(array $pdfSettings): string
+    {
+        $fontPath = (string)($pdfSettings['fontPath'] ?? '');
+        if ($fontPath === '') {
+            return '';
+        }
+
+        return GeneralUtility::getFileAbsFileName($fontPath);
+    }
+
+    /**
+     * The project and the directories of the configured files, e.g. of the
+     * logo, which may be located in an extension outside of the project.
+     *
+     * @param array<string, mixed> $pdfSettings
+     * @return list<string>
+     */
+    private function collectResourcePaths(array $pdfSettings): array
+    {
+        $resourcePaths = [Environment::getProjectPath(), Environment::getPublicPath()];
+        array_walk_recursive($pdfSettings, static function (mixed $value, int|string $key) use (&$resourcePaths): void {
+            if ($key === 'file' && is_string($value) && $value !== '') {
+                $resourcePaths[] = dirname(GeneralUtility::getFileAbsFileName($value));
+            }
+        });
+
+        return $resourcePaths;
+    }
+
+    /**
+     * Writes the header or the footer on each page. The part "page" gets the
+     * number of the page and the total number of pages.
+     *
+     * @param array<string, mixed> $decorationSettings
+     */
+    private function renderPageDecoration(PdfDocument $pdf, array $decorationSettings, float $positionY): void
+    {
+        $parts = [];
+        foreach ($decorationSettings['html'] ?? [] as $partName => $partConfig) {
+            $templatePath = $partConfig['templatePath'];
+            $parts[] = [
+                'config' => $partConfig,
+                'render' => fn(int $page, int $pageCount): string => $this->renderView(
+                    $templatePath,
+                    $partName,
+                    $partConfig,
+                    $partName === 'page' ? ['numPage' => $page, 'numPages' => $pageCount] : [],
+                ),
+                'isPageDependent' => $partName === 'page',
+            ];
+        }
+
+        $contents = [];
+        $pdf->decoratePages($positionY, function (int $page, int $pageCount) use ($pdf, $parts, $decorationSettings, &$contents): void {
+            foreach ($parts as $index => $part) {
+                if ($part['isPageDependent'] || !isset($contents[$index])) {
+                    $contents[$index] = $part['render']($page, $pageCount);
+                }
+                $pdf->writeHtml($contents[$index], $part['config']);
+            }
+
+            foreach ($decorationSettings['line'] ?? [] as $lineConfig) {
+                $pdf->drawLine(
+                    (float)$lineConfig['x1'],
+                    (float)$lineConfig['y1'],
+                    (float)$lineConfig['x2'],
+                    (float)$lineConfig['y2'],
+                    isset($lineConfig['style']['width']) ? (float)$lineConfig['style']['width'] : null,
+                );
+            }
+        });
+    }
+
+    private function renderMarker(PdfDocument $pdf, PdfDemand $pdfDemand): void
     {
         if ($pdfDemand->getFoldMarksEnabled()) {
-            $pdf->setLineWidth(0.1);
-            $pdf->Line(6.0, 105.0, 8.0, 105.0);
-            $pdf->Line(6.0, 148.5, 10.0, 148.5);
-            $pdf->Line(6.0, 210.0, 8.0, 210.0);
-            $pdf->setLineWidth(0.2);
+            $pdf->drawLine(6.0, 105.0, 8.0, 105.0, 0.1);
+            $pdf->drawLine(6.0, 148.5, 10.0, 148.5, 0.1);
+            $pdf->drawLine(6.0, 210.0, 8.0, 210.0, 0.1);
         }
 
         if ($pdfDemand->getAddressFieldMarksEnabled()) {
-            $pdf->setLineWidth(0.1);
+            $pdf->drawLine(20.0, 45.0, 21.0, 45.0, 0.1);
+            $pdf->drawLine(20.0, 45.0, 20.0, 46.0, 0.1);
+            $pdf->drawLine(105.0, 45.0, 104.0, 45.0, 0.1);
+            $pdf->drawLine(105.0, 45.0, 105.0, 46.0, 0.1);
 
-            $pdf->Line(20.0, 45.0, 21.0, 45.0);
-            $pdf->Line(20.0, 45.0, 20.0, 46.0);
-            $pdf->Line(105.0, 45.0, 104.0, 45.0);
-            $pdf->Line(105.0, 45.0, 105.0, 46.0);
+            $pdf->drawLine(20.0, 90.0, 21.0, 90.0, 0.1);
+            $pdf->drawLine(20.0, 90.0, 20.0, 89.0, 0.1);
 
-            $pdf->Line(20.0, 90.0, 21.0, 90.0);
-            $pdf->Line(20.0, 90.0, 20.0, 89.0);
-
-            $pdf->Line(105.0, 90.0, 104.0, 90.0);
-            $pdf->Line(105.0, 90.0, 105.0, 89.0);
-
-            $pdf->setLineWidth(0.2);
+            $pdf->drawLine(105.0, 90.0, 104.0, 90.0, 0.1);
+            $pdf->drawLine(105.0, 90.0, 105.0, 89.0, 0.1);
         }
     }
 
@@ -281,7 +297,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
      * @param array<string, mixed> $variables
      */
     private function renderCart(
-        TcpdfWrapper $pdf,
+        PdfDocument $pdf,
         OrderItem $orderItem,
         array $variables,
         string $pdfType,
@@ -325,7 +341,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
      * @param list<string> $rowsOut
      */
     private function renderCartPaginated(
-        TcpdfWrapper $pdf,
+        PdfDocument $pdf,
         array $variables,
         string $pdfType,
         CartRows $cartRows,
@@ -364,7 +380,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
 
             $finalTable = $this->buildCartTable($headerOut, $openingOut, array_slice($rowsOut, $start), $summaryOut);
             if ($remaining === 0) {
-                $pdf->writeHtmlCellWithConfig($finalTable, $config);
+                $pdf->writeHtml($finalTable, $config);
                 return;
             }
 
@@ -376,14 +392,14 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
                     ? $this->renderCartPageRow('Subtotal', $variables, $pdfType, $cartRows, array_slice($items, 0, $start + $count))
                     : ''
             );
-            $measure = fn(int $count): ?float => $pdf->measureHtmlCellWithConfig($pageTable($count), $config);
+            $measure = fn(int $count): ?float => $pdf->measureHtml($pageTable($count), $config);
 
             $guess = $previousCount ?? $this->estimateCartRowCount($pdf, $measure, $remaining);
             $count = $this->countFittingCartRows($measure, $remaining, $guess);
 
             if ($count === $remaining) {
-                if ($pdf->measureHtmlCellWithConfig($finalTable, $config) !== null) {
-                    $pdf->writeHtmlCellWithConfig($finalTable, $config);
+                if ($pdf->measureHtml($finalTable, $config) !== null) {
+                    $pdf->writeHtml($finalTable, $config);
                     return;
                 }
                 // The summary does not fit. Move the last product to the next
@@ -393,7 +409,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
 
             if ($count === 0) {
                 if (!$isFreshPage) {
-                    $pdf->AddPage();
+                    $pdf->addPage();
                     $isFreshPage = true;
                     $config = $continuationConfig;
                     continue;
@@ -401,19 +417,19 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
                 // Not even one product fits on an empty page. Write it anyway
                 // and let it break across pages.
                 if ($remaining === 1) {
-                    $pdf->writeHtmlCellWithConfig($finalTable, $config);
+                    $pdf->writeHtml($finalTable, $config);
                     return;
                 }
                 $count = 1;
             }
 
-            $pdf->writeHtmlCellWithConfig($pageTable($count), $config);
+            $pdf->writeHtml($pageTable($count), $config);
 
             $previousCount = $isFreshPage ? $count : null;
             $previousPage = $pdf->getPage();
             $start += $count;
 
-            $pdf->AddPage();
+            $pdf->addPage();
             $isFreshPage = true;
             $config = $continuationConfig;
         }
@@ -425,7 +441,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
      *
      * @param callable(int): ?float $measure
      */
-    private function estimateCartRowCount(TcpdfWrapper $pdf, callable $measure, int $max): int
+    private function estimateCartRowCount(PdfDocument $pdf, callable $measure, int $max): int
     {
         if ($max < 2) {
             return 1;
@@ -442,7 +458,7 @@ readonly class PdfService implements DocumentRenderServiceInterface, DocumentSub
             return $max;
         }
 
-        $freeHeight = $pdf->getPageHeight() - $pdf->getBreakMargin() - $pdf->GetY();
+        $freeHeight = $pdf->getFreeHeight();
         $tableHeight = $heightOne - $rowHeight;
 
         return max(1, min($max, (int)floor(($freeHeight - $tableHeight) / $rowHeight)));
