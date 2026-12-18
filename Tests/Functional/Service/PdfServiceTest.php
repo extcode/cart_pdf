@@ -175,6 +175,32 @@ final class PdfServiceTest extends FunctionalTestCase
         }
     }
 
+    #[Test]
+    public function invoiceAppliesAnOwnStylesheetAfterTheStylesheetOfCartPdf(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+        ]);
+
+        $text = $this->extractText($this->renderDocument('invoice', 'with-own-stylesheet'));
+
+        self::assertStringContainsString('STOCK KEEPING UNIT', $text);
+    }
+
+    #[Test]
+    public function invoiceWithMissingStylesheetThrowsException(): void
+    {
+        $this->addTypoScript([
+            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->renderDocument('invoice');
+    }
+
     /**
      * cart_einvoice turns the invoice into a PDF/A-3 with an embedded
      * e-invoice. PDF/A requires all fonts to be embedded, which the PDF/A
