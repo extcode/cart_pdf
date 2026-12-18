@@ -19,6 +19,16 @@ Features
 
    Feature-*
 
+Deprecations
+^^^^^^^^^^^^
+
+.. toctree::
+   :maxdepth: 1
+   :titlesonly:
+   :glob:
+
+   Deprecation-*
+
 Important
 ^^^^^^^^^
 
