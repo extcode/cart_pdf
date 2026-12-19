@@ -57,10 +57,10 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
         self::assertSame(
             [
                 'Fonts of tecnickcom/tc-lib-pdf-font' => ContextualFeedbackSeverity::OK,
-                'Site "main": orderPdf' => ContextualFeedbackSeverity::OK,
-                'Site "main": invoicePdf' => ContextualFeedbackSeverity::OK,
-                'Site "main": deliveryPdf' => ContextualFeedbackSeverity::OK,
-                'Site "main": creditNotePdf' => ContextualFeedbackSeverity::OK,
+                'Site "main": order' => ContextualFeedbackSeverity::OK,
+                'Site "main": invoice' => ContextualFeedbackSeverity::OK,
+                'Site "main": delivery' => ContextualFeedbackSeverity::OK,
+                'Site "main": creditNote' => ContextualFeedbackSeverity::OK,
             ],
             array_map(static fn(CheckResult $result): ContextualFeedbackSeverity => $result->severity, $this->check())
         );
@@ -69,9 +69,9 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function missingFontIsReported(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.font = missingfont']);
+        $this->writeDocumentSettings(['invoice.font' => 'missingfont']);
 
-        $result = $this->check()['Site "main": invoicePdf'];
+        $result = $this->check()['Site "main": invoice'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $result->severity);
         self::assertStringContainsString('"missingfont"', $result->problems[0]);
@@ -80,9 +80,9 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function missingFontPathIsReported(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.fontPath = EXT:cart_pdf/Resources/Private/Fonts/']);
+        $this->writeDocumentSettings(['invoice.fontPath' => 'EXT:cart_pdf/Resources/Private/Fonts/']);
 
-        $result = $this->check()['Site "main": invoicePdf'];
+        $result = $this->check()['Site "main": invoice'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $result->severity);
         self::assertSame(['The fontPath "EXT:cart_pdf/Resources/Private/Fonts/" does not exist.'], $result->problems);
@@ -91,9 +91,9 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function missingStylesheetIsReported(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Missing.css']);
+        $this->writeDocumentSettings(['invoice.stylesheets.20' => 'EXT:cart_pdf/Missing.css']);
 
-        $result = $this->check()['Site "main": invoicePdf'];
+        $result = $this->check()['Site "main": invoice'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $result->severity);
         self::assertStringContainsString('"EXT:cart_pdf/Missing.css"', $result->problems[0]);
@@ -102,9 +102,9 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function missingFileIsReported(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.header.html.logo.file = EXT:cart_pdf/Missing.png']);
+        $this->writeDocumentSettings(['invoice.header.html.logo.file' => 'EXT:cart_pdf/Missing.png']);
 
-        $result = $this->check()['Site "main": invoicePdf'];
+        $result = $this->check()['Site "main": invoice'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $result->severity);
         self::assertSame(['The file "EXT:cart_pdf/Missing.png" does not exist.'], $result->problems);
@@ -115,7 +115,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     {
         GeneralUtility::rmdir($this->instancePath . '/fileadmin/tx_cart/delivery_pdf');
 
-        $result = $this->check()['Site "main": deliveryPdf'];
+        $result = $this->check()['Site "main": delivery'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $result->severity);
         self::assertStringContainsString('"tx_cart/delivery_pdf" does not exist', $result->problems[0]);
@@ -130,13 +130,13 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function commandFailsIfAProblemIsFound(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.font = missingfont']);
+        $this->writeDocumentSettings(['invoice.font' => 'missingfont']);
 
         $commandTester = new CommandTester(new CheckConfigurationCommand($this->getService(ConfigurationChecker::class)));
         $commandTester->execute([]);
 
         self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
-        self::assertStringContainsString('Site "main": invoicePdf', $commandTester->getDisplay());
+        self::assertStringContainsString('Site "main": invoice', $commandTester->getDisplay());
     }
 
     #[Test]
@@ -151,9 +151,9 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function statusReportShowsTheProblems(): void
     {
-        $this->addTypoScript(['module.tx_cartpdf.invoicePdf.header.html.logo.file = EXT:cart_pdf/<Missing>.png']);
+        $this->writeDocumentSettings(['invoice.header.html.logo.file' => 'EXT:cart_pdf/<Missing>.png']);
 
-        $status = (new ConfigurationStatus($this->getService(ConfigurationChecker::class)))->getStatus()['Site "main": invoicePdf'];
+        $status = (new ConfigurationStatus($this->getService(ConfigurationChecker::class)))->getStatus()['Site "main": invoice'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->getSeverity());
         self::assertSame('The file &quot;EXT:cart_pdf/&lt;Missing&gt;.png&quot; does not exist.', $status->getMessage());

@@ -33,7 +33,7 @@ final class PdfLayoutTest extends UnitTestCase
     }
 
     #[Test]
-    public function createFromSettingsReadsTheValuesOfTypoScript(): void
+    public function createFromSettingsReadsTheValuesOfTheSettings(): void
     {
         $layout = PdfLayout::createFromSettings([
             'lineHeight' => '1.5',

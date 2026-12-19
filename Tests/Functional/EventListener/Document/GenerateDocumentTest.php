@@ -19,6 +19,7 @@ use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\Cart\Event\Document\GenerateDocumentEvent;
 use Extcode\CartPdf\EventListener\Document\GenerateDocument;
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
 use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,6 +40,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 #[CoversClass(GenerateDocument::class)]
 final class GenerateDocumentTest extends FunctionalTestCase
 {
+    use SiteWithDocumentSets;
     use TestingFramework;
     use TypedServices;
 
@@ -52,6 +54,7 @@ final class GenerateDocumentTest extends FunctionalTestCase
         parent::setUp();
 
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BaseDatabase.php');
+        $this->createSiteWithDocumentSets();
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/OrderItem.php');
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BackendUserAndFileStorage.php');
         $this->setUpBackendUser(1);
@@ -61,8 +64,7 @@ final class GenerateDocumentTest extends FunctionalTestCase
         }
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-            ->withQueryParams(['id' => 1]);
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
     }
 
     protected function tearDown(): void

@@ -18,6 +18,7 @@ use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\CartPdf\Service\PdfService;
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
 use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,12 +36,13 @@ use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
- * Renders the PDFs with the TypoScript shipped by the extension and checks
+ * Renders the PDFs with the site sets of the extension and checks
  * the text a reader would find in the document.
  */
 #[CoversClass(PdfService::class)]
 final class PdfServiceTest extends FunctionalTestCase
 {
+    use SiteWithDocumentSets;
     use TestingFramework;
     use TypedServices;
 
@@ -59,12 +61,12 @@ final class PdfServiceTest extends FunctionalTestCase
         parent::setUp();
 
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/BaseDatabase.php');
+        $this->createSiteWithDocumentSets();
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItem.php');
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/Refund.php');
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-            ->withQueryParams(['id' => 1]);
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
     }
 
     protected function tearDown(): void
@@ -155,9 +157,8 @@ final class PdfServiceTest extends FunctionalTestCase
     #[Test]
     public function invoiceUsesTheConfiguredFontInHeaderAndFooter(): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.font = times',
-            'module.tx_cartpdf.invoicePdf.font = times',
+        $this->writeDocumentSettings([
+            'invoice.font' => 'times',
         ]);
 
         $page = $this->parsePdf($this->renderDocument('invoice', 'with-font-times'))->getPages()[0];
@@ -185,9 +186,8 @@ final class PdfServiceTest extends FunctionalTestCase
     #[Test]
     public function invoiceAppliesAnOwnStylesheetAfterTheStylesheetOfCartPdf(): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
-            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+        $this->writeDocumentSettings([
+            'invoice.stylesheets.20' => 'EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
         ]);
 
         $text = $this->extractText($this->renderDocument('invoice', 'with-own-stylesheet'));
@@ -198,9 +198,8 @@ final class PdfServiceTest extends FunctionalTestCase
     #[Test]
     public function invoiceWithMissingStylesheetThrowsException(): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
-            'module.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+        $this->writeDocumentSettings([
+            'invoice.stylesheets.20' => 'EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
@@ -216,9 +215,8 @@ final class PdfServiceTest extends FunctionalTestCase
     #[Test]
     public function invoiceWithPdfaFontEmbedsAllFonts(): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.font = pdfahelvetica',
-            'module.tx_cartpdf.invoicePdf.font = pdfahelvetica',
+        $this->writeDocumentSettings([
+            'invoice.font' => 'pdfahelvetica',
         ]);
 
         $fonts = $this->parsePdf($this->renderDocument('invoice', 'with-pdfa-font'))->getObjectsByType('Font');
@@ -352,10 +350,8 @@ final class PdfServiceTest extends FunctionalTestCase
         yield 'with subtotal and amount brought forward' => [[], true];
         yield 'without subtotal and amount brought forward' => [
             [
-                'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-                'plugin.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
-                'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-                'module.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
+                'invoice.body.order.pageSubtotal' => false,
+                'invoice.body.order.pageBroughtForward' => false,
             ],
             false,
         ];
@@ -366,17 +362,17 @@ final class PdfServiceTest extends FunctionalTestCase
      * the last product. The summary must not be split, and it must not stand
      * alone, so the last product moves to the next page as well.
      *
-     * @param list<string> $typoScript
+     * @param array<string, mixed> $settings
      */
     #[Test]
     #[DataProvider('summaryOptionsDataProvider')]
     public function invoiceMovesLastProductWithSummaryToNextPageIfSummaryDoesNotFit(
-        array $typoScript,
+        array $settings,
         bool $withSubtotal,
     ): void {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithSummaryNotFittingBelowLastProduct.php');
-        if ($typoScript !== []) {
-            $this->addTypoScript($typoScript);
+        if ($settings !== []) {
+            $this->writeDocumentSettings($settings);
         }
 
         $pages = $this->parsePdf($this->renderDocument(
@@ -407,9 +403,8 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceWithManyProductsWithoutPageSubtotalShowsOnlyBroughtForward(): void
     {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithManyProducts.php');
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
+        $this->writeDocumentSettings([
+            'invoice.body.order.pageSubtotal' => false,
         ]);
 
         $grossBySku = self::BASE_GROSS_BY_SKU;
@@ -427,11 +422,9 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceWithManyProductsWithoutPageSubtotalAndBroughtForwardHasNeither(): void
     {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithManyProducts.php');
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
+        $this->writeDocumentSettings([
+            'invoice.body.order.pageSubtotal' => false,
+            'invoice.body.order.pageBroughtForward' => false,
         ]);
 
         $document = $this->parsePdf($this->renderDocument('invoice', 'with-many-products-without-page-subtotal-and-brought-forward'));
@@ -687,22 +680,9 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function addTemplateRootPath(string $templateRootPath): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.view.templateRootPaths.10 = ' . $templateRootPath,
-            'module.tx_cartpdf.view.templateRootPaths.10 = ' . $templateRootPath,
+        $this->writeDocumentSettings([
+            'view.templateRootPaths.10' => $templateRootPath,
         ]);
-    }
-
-    /**
-     * @param list<string> $lines
-     */
-    private function addTypoScript(array $lines): void
-    {
-        $this->getConnectionPool()->getConnectionForTable('sys_template')->update(
-            'sys_template',
-            ['config' => implode(PHP_EOL, $lines)],
-            ['uid' => 1]
-        );
     }
 
     private function renderDocument(string $documentType, string $scenario = ''): string

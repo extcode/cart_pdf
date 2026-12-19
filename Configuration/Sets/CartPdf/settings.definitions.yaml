@@ -1,0 +1,21 @@
+categories:
+  extcode.cartPdf:
+    label: 'Cart PDF'
+
+settings:
+  extcode.cartPdf.view.templateRootPaths.0:
+    label: view.templateRootPaths.0
+    type: string
+    default: 'EXT:cart_pdf/Resources/Private/Templates/'
+    description: 'Add an own path with a higher key, its templates override the ones with a lower key'
+    category: extcode.cartPdf
+  extcode.cartPdf.view.partialRootPaths.0:
+    label: view.partialRootPaths.0
+    type: string
+    default: 'EXT:cart_pdf/Resources/Private/Partials/'
+    category: extcode.cartPdf
+  extcode.cartPdf.view.layoutRootPaths.0:
+    label: view.layoutRootPaths.0
+    type: string
+    default: 'EXT:cart_pdf/Resources/Private/Layouts/'
+    category: extcode.cartPdf

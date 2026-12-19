@@ -11,6 +11,7 @@ namespace Extcode\CartPdf\Tests\Functional\Configuration\Check;
  * LICENSE file that was distributed with this source code.
  */
 
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -19,6 +20,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 trait SiteWithDocumentFolders
 {
+    use SiteWithDocumentSets;
+
     private const DOCUMENT_TYPES = ['order', 'invoice', 'delivery', 'credit_note'];
 
     private function setUpSiteWithDocumentFolders(): void
@@ -31,31 +34,6 @@ trait SiteWithDocumentFolders
             GeneralUtility::mkdir_deep($this->instancePath . '/fileadmin/tx_cart/' . $documentType . '_pdf');
         }
 
-        GeneralUtility::mkdir_deep($this->instancePath . '/typo3conf/sites/main');
-        GeneralUtility::writeFile(
-            $this->instancePath . '/typo3conf/sites/main/config.yaml',
-            implode("\n", [
-                'rootPageId: 1',
-                'base: \'https://localhost/\'',
-                'languages:',
-                '  - languageId: 0',
-                '    title: English',
-                '    locale: en_US.UTF-8',
-                '    base: /',
-                '',
-            ])
-        );
-    }
-
-    /**
-     * @param list<string> $lines
-     */
-    private function addTypoScript(array $lines): void
-    {
-        $this->getConnectionPool()->getConnectionForTable('sys_template')->update(
-            'sys_template',
-            ['config' => implode(PHP_EOL, $lines)],
-            ['uid' => 1]
-        );
+        $this->createSiteWithDocumentSets();
     }
 }

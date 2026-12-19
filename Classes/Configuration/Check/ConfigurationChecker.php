@@ -12,6 +12,7 @@ namespace Extcode\CartPdf\Configuration\Check;
  */
 
 use Composer\InstalledVersions;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use Extcode\CartPdf\Configuration\SettingsArray;
 use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;

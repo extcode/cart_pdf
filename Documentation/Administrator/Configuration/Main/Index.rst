@@ -4,31 +4,127 @@
 Main Configuration
 ==================
 
-Preparation: Include TypoScript
--------------------------------
+Preparation: Site sets
+----------------------
 
-The extension comes with several TypoScript configuration files. One for general configuration an one for each type of PDF.
-They can be included via site sets or as static TypoScript, see :ref:`installation`.
+The documents are configured with site settings. Add the site sets of the
+required document types to the site, see :ref:`installation`.
+
+.. _site-settings:
+
+Site settings
+-------------
+
+The site set of each document type defines its settings below
+``extcode.cartPdf.<type>``, the types are ``order``, ``invoice``,
+``delivery`` and ``creditNote``. The template paths of all document types are
+configured below ``extcode.cartPdf.view``. The
+:file:`settings.definitions.yaml` of the site sets in
+:file:`EXT:cart_pdf/Configuration/Sets/` list all settings with their type
+and default.
+
+A document is rendered with the settings of the site which contains the
+storage page of the order.
+
+Override a setting in the :file:`settings.yaml` of the site or of the site set
+of a site package:
+
+.. code-block:: yaml
+   :caption: config/sites/<site>/settings.yaml
+
+   extcode:
+     cartPdf:
+       invoice:
+         header:
+           margin: 35
+         letterhead:
+           html:
+             date:
+               positionY: 90
+
+Numbers are configured without unit, lengths and positions in mm. A value of
+the wrong type, e.g. ``30mm`` for a number, is ignored and the default is
+used.
+
+The settings are not meant to be edited in the site settings editor of the
+backend: the layout of a document consists of many settings which depend on
+each other.
+
+Own parts
+~~~~~~~~~
+
+Add an own part to the letterhead, the header, the footer or the body
+(``body.before`` and ``body.after``) with its settings:
+
+.. code-block:: yaml
+   :caption: config/sites/<site>/settings.yaml
+
+   extcode:
+     cartPdf:
+       invoice:
+         letterhead:
+           html:
+             customerNumber:
+               width: 60
+               height: 5
+               positionX: 130
+               positionY: 90
+               align: R
+
+The part is rendered with the template of its name, e.g.
+:file:`InvoicePdf/Letterhead/CustomerNumber.html` in an own template path,
+see :ref:`templates`. The parts of the header and the footer configure the
+path of their template with ``templatePath``, e.g. ``/InvoicePdf/Header/``.
+
+Settings without a definition are used as they are. A site package can define
+the settings of its parts in the :file:`settings.definitions.yaml` of its site
+set, then their values are checked like the ones of cart_pdf:
+
+.. code-block:: yaml
+   :caption: EXT:site_package/Configuration/Sets/SitePackage/settings.definitions.yaml
+
+   settings:
+     extcode.cartPdf.invoice.letterhead.html.customerNumber.positionX:
+       label: 'Invoice: horizontal position of the customer number'
+       type: number
+       default: 130
+
+Settings can not be removed. To remove a part of cart_pdf, override its
+template with an empty one.
+
+.. _templates:
+
+Templates
+~~~~~~~~~
+
+Add an own template path with a higher key, its templates override the ones
+of cart_pdf:
+
+.. code-block:: yaml
+   :caption: config/sites/<site>/settings.yaml
+
+   extcode:
+     cartPdf:
+       view:
+         templateRootPaths:
+           10: 'EXT:site_package/Resources/Private/Templates/CartPdf/'
+         partialRootPaths:
+           10: 'EXT:site_package/Resources/Private/Partials/CartPdf/'
 
 Preparation: Folder for PDF files
 ---------------------------------
 
-Furthermore, the folders must be created in which the PDF files are to be stored. The standard
-TypoScript configuration sees folder *tx_cart/order_pdf*, *tx_cart/invoice_pdf*, *tx_cart/delivery_pdf* and *tx_cart/credit_note_pdf*
-in the fileadmin directory. If another folder should be used, the values are available for each PDF data type
-storageRepository and storageFolder ready.
+Furthermore, the folders must be created in which the PDF files are to be
+stored. The default settings expect the folders *tx_cart/order_pdf*,
+*tx_cart/invoice_pdf*, *tx_cart/delivery_pdf* and *tx_cart/credit_note_pdf*
+in the fileadmin directory. Other folders are configured for each document
+type with ``storageRepository`` and ``storageFolder``.
 
 .. WARNING::
    The file names of the documents are their numbers, e.g. ``RE-2026-0042.pdf``.
    If the folders can be accessed from the Internet, anyone with the link to
    one document can download the others. Protect them, see
    :ref:`protect-the-documents`.
-
-.. NOTE::
-   Please note that the configuration has to be done for both plugin.tx_cart and module.tx_cart,
-   because the backend module uses the backend module configurations instead of the frontend at this point
-   Plugin configurations.
-   The change of the constants adapts to both configurations.
 
 .. _protect-the-documents:
 
@@ -54,12 +150,14 @@ the path has to be allowed in
 "Is publicly available". Create the folders of the documents in it and
 configure the storage for each document type:
 
-.. code-block:: typoscript
+.. code-block:: yaml
+   :caption: config/sites/<site>/settings.yaml
 
-   plugin.tx_cartpdf.invoicePdf {
-       storageRepository = 2
-       storageFolder = invoice_pdf
-   }
+   extcode:
+     cartPdf:
+       invoice:
+         storageRepository: 2
+         storageFolder: invoice_pdf
 
 TYPO3 delivers files of storages which are not public only via signed URLs,
 the file name alone does not give access.
@@ -97,9 +195,8 @@ whether the web server denies the access.
 Layout and stylesheets
 ----------------------
 
-Each document type is configured in ``plugin.tx_cartpdf.<type>Pdf``, e.g.
-``plugin.tx_cartpdf.invoicePdf``. Besides the parts and their positions, the
-following settings change the layout of all HTML parts:
+Besides the parts and their positions, the following settings of a document
+type change the layout of all its HTML parts:
 
 ``lineHeight``
    Line height as a factor of the font size, default ``1.25``.
@@ -117,9 +214,19 @@ following settings change the layout of all HTML parts:
    :file:`EXT:cart_pdf/Resources/Private/Css/Document.css` with the key
    ``10``. Add an own stylesheet with a higher key to override its rules:
 
-   .. code-block:: typoscript
+   .. code-block:: yaml
+      :caption: config/sites/<site>/settings.yaml
 
-      plugin.tx_cartpdf.invoicePdf.stylesheets.20 = EXT:site_package/Resources/Private/Css/Pdf.css
+      extcode:
+        cartPdf:
+          invoice:
+            stylesheets:
+              20: 'EXT:site_package/Resources/Private/Css/Pdf.css'
 
    tc-lib-pdf supports a subset of CSS, e.g. element and class selectors,
    fonts, colors, borders and text alignment.
+
+``body.order.summary.fields``
+   The lines of the summary below the products of the order, invoice and
+   delivery note, e.g. ``total.gross``. Before cart_pdf 11 they were copied
+   from ``plugin.tx_cart.settings.showCartAction.summary`` of cart.

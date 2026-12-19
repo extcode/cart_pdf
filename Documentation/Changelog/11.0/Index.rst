@@ -21,6 +21,7 @@ Breaking Changes
 ~~~~~~~~~~~~~~~~
 
 *  :doc:`#84 - Switch from tcpdf to tc-lib-pdf <Breaking-84-SwitchFromTcpdfToTcLibPdf>`
+*  :doc:`Switch from TypoScript to site settings <Breaking-SwitchFromTypoScriptToSiteSettings>`
 
 Features
 ~~~~~~~~

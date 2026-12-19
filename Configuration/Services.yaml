@@ -44,7 +44,7 @@ services:
   Extcode\CartPdf\Service\DocumentSubjectFileWriterService:
     public: true
 
-  Extcode\CartPdf\Configuration\Check\DocumentTypeConfigurations:
+  Extcode\CartPdf\Configuration\DocumentTypeConfigurations:
     public: true
 
   Extcode\CartPdf\Configuration\Check\ConfigurationChecker:

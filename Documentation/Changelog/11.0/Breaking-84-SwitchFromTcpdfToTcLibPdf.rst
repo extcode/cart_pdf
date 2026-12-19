@@ -24,7 +24,7 @@ cart_pdf renders the documents with its maintained successor
 *  tc-lib-pdf reads local files only from allowed directories and no remote
    files at all. cart_pdf allows the project directory, the public
    directory, the ``fontPath`` and the directories of the files configured in
-   TypoScript, e.g. the logo.
+   the settings, e.g. the logo.
 *  tc-lib-pdf converts ``px`` with 96 dpi like CSS, tcpdf 6 used 72 dpi. The
    templates of cart_pdf use ``pt`` for the width of the logo now, which keeps
    its size.
@@ -39,8 +39,9 @@ cart_pdf renders the documents with its maintained successor
    default. The stylesheet of cart_pdf aligns them left. TCPDF 6 rendered
    them like the other cells.
 
-The TypoScript configuration is unchanged. The documents look like before,
-small differences in the spacing are possible.
+The documents look like before, small differences in the spacing are
+possible. The configuration moves to site settings, see
+:doc:`Breaking-SwitchFromTypoScriptToSiteSettings`.
 
 Affected Installations
 ======================
@@ -56,7 +57,7 @@ Migration
 *  Create a ``PdfDocument`` with ``PageMargins``,
    ``\Extcode\CartPdf\Domain\Model\Dto\PdfLayout`` and
    ``\Extcode\CartPdf\Domain\Model\Dto\PdfFont``, both can be created from
-   the TypoScript settings of a document type with ``createFromSettings()``.
+   the settings of a document type with ``createFromSettings()``.
 *  Replace the usage of ``TcpdfWrapper`` with ``PdfDocument``: e.g.
    ``writeHtmlCellWithConfig()`` with ``writeHtml()``,
    ``writeHtmlCellWithConfigOnOnePage()`` with ``writeHtmlOnOnePage()``,
@@ -66,4 +67,4 @@ Migration
    columns of layout tables a width and move images into one of the allowed
    directories.
 
-.. index:: PHP-API, Frontend, TypoScript
+.. index:: PHP-API, Frontend

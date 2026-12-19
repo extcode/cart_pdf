@@ -12,10 +12,9 @@ cart_pdf nor tc-lib-pdf ship fonts: the project generates the fonts of
 rendering of a document fails with an
 ``\Extcode\CartPdf\Exception\MissingFontException``.
 
-The fonts are selected per document type with the TypoScript settings
-``font`` (default ``helvetica``) and ``fontStyle``, e.g.
-``plugin.tx_cartpdf.invoicePdf.font = times``. Configure the same for
-``module.tx_cartpdf``.
+The fonts are selected per document type with the site settings ``font``
+(default ``helvetica``) and ``fontStyle``, e.g.
+``extcode.cartPdf.invoice.font: times``, see :ref:`site-settings`.
 
 Generate the fonts of tc-lib-pdf-font
 =====================================
@@ -78,12 +77,14 @@ the generated ``.z`` and ``.ctg.z`` files next to the ``.json`` files.
 
 Configure the directory and the font for the document type:
 
-.. code-block:: typoscript
+.. code-block:: yaml
+   :caption: config/sites/<site>/settings.yaml
 
-   plugin.tx_cartpdf.invoicePdf {
-       font = myfont
-       fontPath = EXT:site_package/Resources/Private/Fonts/
-   }
+   extcode:
+     cartPdf:
+       invoice:
+         font: myfont
+         fontPath: 'EXT:site_package/Resources/Private/Fonts/'
 
 cart_pdf loads a font from the ``fontPath`` first and falls back to the fonts
 of tc-lib-pdf-font.
@@ -93,7 +94,7 @@ Images and other files
 
 tc-lib-pdf reads local files only from allowed directories and no remote
 files. cart_pdf allows the project directory, the public directory, the
-``fontPath`` and the directories of the files configured in TypoScript, e.g.
+``fontPath`` and the directories of the files configured in the settings, e.g.
 the logo. Images in templates have to be located in one of these
 directories and are referenced by their absolute path.
 
