@@ -12,6 +12,7 @@ namespace Extcode\CartPdf\Service;
  */
 
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
+use Extcode\CartPdf\Configuration\SettingsArray;
 use TYPO3\CMS\Core\Resource\Folder;
 use TYPO3\CMS\Core\Resource\InaccessibleFolder;
 use TYPO3\CMS\Core\Resource\ResourceStorage;
@@ -23,14 +24,17 @@ readonly class FileService implements FileServiceInterface
         private StorageRepository $storageRepository,
     ) {}
 
+    /**
+     * @param array<mixed> $configuration
+     */
     public function getFolder(array $configuration, OrderItem $orderItem, string $pdfType): ?Folder
     {
-        $storage = $this->storageRepository->findByUid((int)$configuration['storageRepository']);
+        $storage = $this->storageRepository->findByUid(SettingsArray::getInt($configuration, 'storageRepository'));
         if (($storage instanceof ResourceStorage) === false) {
             return null;
         }
 
-        $folder = $storage->getFolder((string)$configuration['storageFolder']);
+        $folder = $storage->getFolder(SettingsArray::getString($configuration, 'storageFolder'));
         if ($folder instanceof InaccessibleFolder) {
             return null;
         }
@@ -38,10 +42,15 @@ readonly class FileService implements FileServiceInterface
         return $folder;
     }
 
+    /**
+     * @param array<mixed> $configuration
+     * @return non-empty-string
+     */
     public function getFilename(array $configuration, OrderItem $orderItem, string $pdfType): string
     {
         $getNumber = 'get' . ucfirst($pdfType) . 'Number';
+        $number = $orderItem->{$getNumber}();
 
-        return $orderItem->{$getNumber}() . '.pdf';
+        return (is_string($number) ? $number : '') . '.pdf';
     }
 }

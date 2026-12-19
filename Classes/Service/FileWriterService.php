@@ -13,6 +13,8 @@ namespace Extcode\CartPdf\Service;
 
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
+use Extcode\CartPdf\Configuration\SettingsArray;
+use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
@@ -25,6 +27,9 @@ use TYPO3\CMS\Extbase\Persistence\Generic\PersistenceManager;
 
 readonly class FileWriterService implements FileWriterServiceInterface
 {
+    /**
+     * @var array<mixed>
+     */
     private array $configuration;
 
     public function __construct(
@@ -34,8 +39,9 @@ readonly class FileWriterService implements FileWriterServiceInterface
         private ResourceFactory $resourceFactory,
         private FileServiceInterface $fileService,
     ) {
-        if (ApplicationType::fromRequest($GLOBALS['TYPO3_REQUEST'])->isBackend()) {
-            $pageId = (int)($GLOBALS['TYPO3_REQUEST']->getQueryParams()['id'] ?? 1);
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        if ($request instanceof ServerRequestInterface && ApplicationType::fromRequest($request)->isBackend()) {
+            $pageId = SettingsArray::getInt($request->getQueryParams(), 'id', 1);
 
             $frameworkConfiguration = $this->configurationManager->getConfiguration(
                 ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK
@@ -54,7 +60,7 @@ readonly class FileWriterService implements FileWriterServiceInterface
 
     public function writeContentToFile(OrderItem $orderItem, string $pdfType, string $fileContent): void
     {
-        $targetFolder = $this->fileService->getFolder($this->configuration[$pdfType . 'Pdf'], $orderItem, $pdfType);
+        $targetFolder = $this->fileService->getFolder(SettingsArray::getArray($this->configuration, $pdfType . 'Pdf'), $orderItem, $pdfType);
         if (is_null($targetFolder)) {
             return;
         }
@@ -64,7 +70,7 @@ readonly class FileWriterService implements FileWriterServiceInterface
         );
         $file->setContents($fileContent);
         $file->rename(
-            $this->fileService->getFilename($this->configuration[$pdfType . 'Pdf'], $orderItem, $pdfType)
+            $this->fileService->getFilename(SettingsArray::getArray($this->configuration, $pdfType . 'Pdf'), $orderItem, $pdfType)
         );
 
         $addPdfFunction = 'add' . ucfirst($pdfType) . 'Pdf';

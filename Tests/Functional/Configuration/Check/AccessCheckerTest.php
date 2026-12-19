@@ -18,6 +18,7 @@ use Extcode\CartPdf\Configuration\Check\CheckResult;
 use Extcode\CartPdf\Configuration\Check\DocumentTypeConfigurations;
 use Extcode\CartPdf\Report\AccessStatus;
 use Extcode\CartPdf\Tests\Functional\Fixtures\FakeWebServer;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
@@ -35,6 +36,7 @@ final class AccessCheckerTest extends FunctionalTestCase
 {
     use SiteWithDocumentFolders;
     use TestingFramework;
+    use TypedServices;
 
     private const INVOICE = 'Site "main": invoicePdf';
 
@@ -49,7 +51,7 @@ final class AccessCheckerTest extends FunctionalTestCase
 
     protected function setUp(): void
     {
-        $this->configurationToUseInTestInstance['BE']['lockRootPath'] = [$this->getPrivateStoragePath()];
+        $this->configurationToUseInTestInstance['BE'] = ['lockRootPath' => [$this->getPrivateStoragePath()]];
 
         parent::setUp();
 
@@ -161,7 +163,7 @@ final class AccessCheckerTest extends FunctionalTestCase
     #[Test]
     public function commandIsRegistered(): void
     {
-        self::assertTrue($this->get(CommandRegistry::class)->has('cart_pdf:check-access'));
+        self::assertTrue($this->getService(CommandRegistry::class)->has('cart_pdf:check-access'));
     }
 
     #[Test]
@@ -209,8 +211,8 @@ final class AccessCheckerTest extends FunctionalTestCase
     private function createChecker(FakeWebServer $webServer): AccessChecker
     {
         return new AccessChecker(
-            $this->get(DocumentTypeConfigurations::class),
-            $this->get(StorageRepository::class),
+            $this->getService(DocumentTypeConfigurations::class),
+            $this->getService(StorageRepository::class),
             $webServer,
         );
     }

@@ -32,7 +32,7 @@ final readonly class CartRows
 
     public static function ofOrderItem(OrderItem $orderItem): self
     {
-        return new self(array_values($orderItem->getProducts()->toArray()), 'Product', 'product', 'products');
+        return new self($orderItem->getProducts()->toArray(), 'Product', 'product', 'products');
     }
 
     public static function ofDocumentSubject(DocumentSubject $documentSubject): self

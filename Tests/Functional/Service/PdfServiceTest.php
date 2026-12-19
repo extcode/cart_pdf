@@ -18,12 +18,16 @@ use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\CartPdf\Service\PdfService;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use setasign\Fpdi\Fpdi;
 use setasign\Fpdi\PdfParser\StreamReader;
 use Smalot\PdfParser\Document;
+use Smalot\PdfParser\Element;
+use Smalot\PdfParser\Header;
+use Smalot\PdfParser\Page;
 use Smalot\PdfParser\Parser;
 use Smalot\PdfParser\PDFObject;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
@@ -38,6 +42,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 final class PdfServiceTest extends FunctionalTestCase
 {
     use TestingFramework;
+    use TypedServices;
 
     private const BASE_GROSS_BY_SKU = [
         'CHAIR-ÄGÄIS' => 998.00,
@@ -160,10 +165,12 @@ final class PdfServiceTest extends FunctionalTestCase
         $fontsWithText = [];
         $currentFont = '';
         foreach ($page->getDataCommands() as $command) {
+            self::assertIsArray($command);
             $operator = $command['o'] ?? '';
-            if ($operator === 'Tf' && preg_match('/^\/?(\S+)\s+([\d.]+)/', (string)$command['c'], $matches)) {
-                $baseFont = (string)($page->getFont($matches[1])?->getDetails()['BaseFont'] ?? $matches[1]);
-                $currentFont = $baseFont;
+            $operands = $command['c'] ?? '';
+            if ($operator === 'Tf' && is_string($operands) && preg_match('/^\/?(\S+)\s+([\d.]+)/', $operands, $matches)) {
+                $baseFont = $page->getFont($matches[1])?->getDetails()['BaseFont'] ?? null;
+                $currentFont = is_string($baseFont) ? $baseFont : $matches[1];
             } elseif (in_array($operator, ['Tj', 'TJ'], true) && $currentFont !== '') {
                 $fontsWithText[$currentFont] = true;
             }
@@ -218,10 +225,15 @@ final class PdfServiceTest extends FunctionalTestCase
 
         self::assertNotEmpty($fonts);
         foreach ($fonts as $font) {
-            $baseFont = (string)$font->getHeader()->get('BaseFont');
-            $descriptor = $font->getHeader()->get('FontDescriptor');
+            self::assertInstanceOf(PDFObject::class, $font);
+            $fontHeader = $font->getHeader();
+            self::assertInstanceOf(Header::class, $fontHeader);
+            $baseFont = $fontHeader->get('BaseFont');
+            self::assertInstanceOf(Element::class, $baseFont);
+            $descriptor = $fontHeader->get('FontDescriptor');
             self::assertInstanceOf(PDFObject::class, $descriptor, 'Font ' . $baseFont . ' has a font descriptor.');
             $descriptorHeader = $descriptor->getHeader();
+            self::assertInstanceOf(Header::class, $descriptorHeader);
             self::assertTrue(
                 $descriptorHeader->has('FontFile') || $descriptorHeader->has('FontFile2') || $descriptorHeader->has('FontFile3'),
                 'Font ' . $baseFont . ' is embedded.'
@@ -245,7 +257,9 @@ final class PdfServiceTest extends FunctionalTestCase
         }
 
         self::assertSame(1, $pageCount);
-        self::assertStringStartsWith('%PDF-', $fpdi->Output('S'));
+        $output = $fpdi->Output('S');
+        self::assertIsString($output);
+        self::assertStringStartsWith('%PDF-', $output);
     }
 
     /**
@@ -256,10 +270,12 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceRendersSmallTextLinesWithoutWrapping(): void
     {
         $page = $this->parsePdf($this->renderDocument('invoice'))->getPages()[0];
-        $lines = array_map(
-            fn(array $chunk): string => $this->normalizeText($chunk[1]),
-            $page->getDataTm()
-        );
+        $lines = [];
+        foreach ($page->getDataTm() as $chunk) {
+            self::assertIsArray($chunk);
+            self::assertIsString($chunk[1]);
+            $lines[] = $this->normalizeText($chunk[1]);
+        }
 
         self::assertContains('Muster GmbH * Musterstraße 0 * 00000 Musterstadt', $lines, 'Sender line fits in the address window.');
         self::assertContains('Geschäftsführer:', $lines, 'Footer labels fit in their column.');
@@ -280,7 +296,9 @@ final class PdfServiceTest extends FunctionalTestCase
             self::assertStringContainsString(sprintf('BULK-%03d Massenartikel Nr. %03d', $i, $i), $text);
         }
 
-        $lastPageText = $this->normalizeText(end($pages)->getText());
+        $lastPage = end($pages);
+        self::assertInstanceOf(Page::class, $lastPage);
+        $lastPageText = $this->normalizeText($lastPage->getText());
         self::assertStringContainsString(sprintf('Seite %1$d von %1$d', count($pages)), $lastPageText);
         self::assertStringContainsString('Total Price (gross) 1.022,89 €', $lastPageText);
 
@@ -447,7 +465,7 @@ final class PdfServiceTest extends FunctionalTestCase
                 break;
             }
         }
-        self::assertNotNull($lastPageIndex, 'The document has the summary.');
+        self::assertIsInt($lastPageIndex, 'The document has the summary.');
 
         $foundSkus = [];
         $subtotal = 0.0;
@@ -557,7 +575,7 @@ final class PdfServiceTest extends FunctionalTestCase
     {
         $lines = [];
         for ($uid = 3; $uid <= 60; $uid++) {
-            $lines[] = ['uid' => $uid, 'pid' => 1, 'refund' => 1, 'type' => 'free', 'title' => 'Goodwill ' . $uid, 'gross' => 1.00, 'net' => 0.84, 'tax' => 0.16, 'tax_class' => 1];
+            $lines[] = ['uid' => $uid, 'pid' => 1, 'refund' => 1, 'type' => 'free', 'title' => 'Goodwill ' . $uid, 'gross' => '1.00', 'net' => '0.84', 'tax' => '0.16', 'tax_class' => 1];
         }
         (new PhpDataSet())->import(['tx_cart_domain_model_order_refund_line' => $lines]);
 
@@ -574,7 +592,9 @@ final class PdfServiceTest extends FunctionalTestCase
         )));
         self::assertStringContainsString('Subtotal ' . $subtotal . ' €', $firstPage);
         self::assertStringContainsString('Brought forward from page 1 ' . $subtotal . ' €', $secondPage);
-        self::assertStringContainsString('Credited amount (gross)', $this->normalizeText(end($pages)->getText()));
+        $lastPage = end($pages);
+        self::assertInstanceOf(Page::class, $lastPage);
+        self::assertStringContainsString('Credited amount (gross)', $this->normalizeText($lastPage->getText()));
     }
 
     #[Test]
@@ -687,7 +707,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function renderDocument(string $documentType, string $scenario = ''): string
     {
-        $pdfContent = $this->get(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
+        $pdfContent = $this->getService(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? $documentType : $documentType . '-' . $scenario);
 
         return $pdfContent;
@@ -695,10 +715,10 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function renderCreditNote(string $scenario = ''): string
     {
-        $refund = $this->get(RefundRepository::class)->findByUid(1);
+        $refund = $this->getService(RefundRepository::class)->findByUid(1);
         self::assertInstanceOf(Refund::class, $refund);
 
-        $pdfContent = $this->get(PdfService::class)->renderDocumentOfSubject($this->getOrderItem(), $refund);
+        $pdfContent = $this->getService(PdfService::class)->renderDocumentOfSubject($this->getOrderItem(), $refund);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? 'creditNote' : 'creditNote-' . $scenario);
 
         return $pdfContent;
@@ -723,7 +743,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function getOrderItem(): OrderItem
     {
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
 
         return $orderItem;

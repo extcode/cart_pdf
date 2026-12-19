@@ -19,7 +19,7 @@ use TYPO3\CMS\Core\Site\Entity\Site;
 final readonly class DocumentTypeConfiguration
 {
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      */
     public function __construct(
         public Site $site,

@@ -124,6 +124,9 @@ final class PdfDocumentTest extends UnitTestCase
         yield 'non numeric fontSize' => [['fontSize' => 'large']];
     }
 
+    /**
+     * @param array<mixed> $config
+     */
     #[Test]
     #[DataProvider('configWithoutFontSizeDataProvider')]
     public function writeHtmlKeepsCurrentFontSizeWithoutValidFontSize(array $config): void
@@ -308,9 +311,9 @@ final class PdfDocumentTest extends UnitTestCase
     {
         $document = (new Parser())->parseContent($pdf->output());
 
-        return array_map(
+        return array_values(array_map(
             static fn(Page $page): string => trim((string)preg_replace('/\s+/u', ' ', $page->getText())),
             $document->getPages()
-        );
+        ));
     }
 }

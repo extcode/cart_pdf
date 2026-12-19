@@ -47,6 +47,9 @@ final readonly class FakeWebServer extends RequestFactory
         return new self('', false, false);
     }
 
+    /**
+     * @param array<mixed> $options
+     */
     public function request(string $uri, string $method = 'GET', array $options = [], ?string $context = null): ResponseInterface
     {
         $this->requestedUrls->urls[] = $uri;
