@@ -43,7 +43,10 @@ final class PdfDocument
         private readonly PdfFont $font,
         array $resourcePaths = [],
     ) {
-        $this->pdf = new Tcpdf('mm', true, false, true, '', null, $this->getFileOptions($resourcePaths));
+        // The subset of an embedded font contains only the used characters, so the
+        // PDF is much smaller. PDF/A-3 and the import with FPDI, e.g. by
+        // cart_einvoice, work with subsets.
+        $this->pdf = new Tcpdf('mm', true, true, true, '', null, $this->getFileOptions($resourcePaths));
         $this->pdf->setDefaultCellMargin(0.0, 0.0, 0.0, 0.0);
         $this->setCellPadding($this->layout->cellPadding);
         $this->pdf->font = FontPathStack::replace($this->pdf->font, $this->font);

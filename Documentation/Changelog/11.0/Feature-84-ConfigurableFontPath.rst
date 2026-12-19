@@ -24,6 +24,7 @@ own fonts in the format of tc-lib-pdf:
 cart_pdf loads the font from this directory first and falls back to the
 fonts of ``tecnickcom/tc-lib-pdf-font``, see :ref:`fonts`. Bold and italic text,
 e.g. of ``<b>`` or ``<th>``, is written with the files of these styles in
-the directory, e.g. ``myfontb.json``.
+the directory, e.g. ``myfontb.json``. The fonts are embedded as subset with the used
+characters only, which keeps the documents small.
 
 .. index:: YAML
