@@ -25,12 +25,6 @@ settings:
     default: helvetica
     description: 'Font family, e.g. helvetica, times or a font of fontPath'
     category: extcode.cartPdf.invoice
-  extcode.cartPdf.invoice.fontStyle:
-    label: fontStyle
-    type: string
-    default: ''
-    description: 'Font style, e.g. B for bold'
-    category: extcode.cartPdf.invoice
   extcode.cartPdf.invoice.fontPath:
     label: fontPath
     type: string

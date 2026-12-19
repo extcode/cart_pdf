@@ -89,6 +89,29 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function missingStylesOfAFontInTheFontPathAreAWarning(): void
+    {
+        $fontPath = $this->instancePath . '/fonts/';
+        GeneralUtility::mkdir_deep($fontPath);
+        $dejaVuPath = dirname(__DIR__, 4) . '/.Build/vendor/tecnickcom/tc-lib-pdf-font/target/fonts/dejavu/';
+        foreach (['dejavusans.json', 'dejavusansb.json', 'dejavusans.z', 'dejavusansb.z', 'dejavusans.ctg.z', 'dejavusansb.ctg.z'] as $file) {
+            copy($dejaVuPath . $file, $fontPath . $file);
+        }
+        $this->writeDocumentSettings(['invoice.font' => 'dejavusans', 'invoice.fontPath' => $fontPath]);
+
+        $result = $this->check()['Site "main": invoice'];
+
+        self::assertSame(ContextualFeedbackSeverity::WARNING, $result->severity);
+        self::assertSame(
+            [
+                'The fontPath "' . $fontPath . '" contains no file "dejavusansi.json", the text in this style is written with the regular font.',
+                'The fontPath "' . $fontPath . '" contains no file "dejavusansbi.json", the text in this style is written with the regular font.',
+            ],
+            $result->problems
+        );
+    }
+
+    #[Test]
     public function missingStylesheetIsReported(): void
     {
         $this->writeDocumentSettings(['invoice.stylesheets.20' => 'EXT:cart_pdf/Missing.css']);

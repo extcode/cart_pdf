@@ -22,6 +22,8 @@ own fonts in the format of tc-lib-pdf:
          fontPath: 'EXT:site_package/Resources/Private/Fonts/'
 
 cart_pdf loads the font from this directory first and falls back to the
-fonts of ``tecnickcom/tc-lib-pdf-font``, see :ref:`fonts`.
+fonts of ``tecnickcom/tc-lib-pdf-font``, see :ref:`fonts`. Bold and italic text,
+e.g. of ``<b>`` or ``<th>``, is written with the files of these styles in
+the directory, e.g. ``myfontb.json``.
 
 .. index:: YAML

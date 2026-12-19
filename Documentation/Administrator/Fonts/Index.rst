@@ -12,9 +12,26 @@ cart_pdf nor tc-lib-pdf ship fonts: the project generates the fonts of
 rendering of a document fails with an
 ``\Extcode\CartPdf\Exception\MissingFontException``.
 
-The fonts are selected per document type with the site settings ``font``
-(default ``helvetica``) and ``fontStyle``, e.g.
-``extcode.cartPdf.invoice.font: times``, see :ref:`site-settings`.
+The font is selected per document type with the site setting ``font``
+(default ``helvetica``), e.g. ``extcode.cartPdf.invoice.font: times``, see
+:ref:`site-settings`.
+
+.. _fonts-bold-and-italic:
+
+Bold and italic
+===============
+
+The templates write parts of a text bold or italic with HTML, e.g. ``<b>``,
+``<strong>``, ``<i>`` or ``<em>``, or with CSS, e.g. ``font-weight: bold``
+in an own stylesheet, see :ref:`layout-and-stylesheets`. The headings of
+tables (``<th>``) are bold by default:
+
+.. code-block:: html
+
+   Please pay <b>within 14 days</b> to the <i>account below</i>.
+
+Each style is a separate font file, e.g. ``helveticab.json`` for bold, which
+is loaded only when it is used.
 
 Generate the fonts of tc-lib-pdf-font
 =====================================
@@ -74,6 +91,8 @@ Each style of a font is a separate file. The name of the file is the font
 name in lowercase followed by the style: ``myfont.json``, ``myfontb.json``
 (bold), ``myfonti.json`` (italic) and ``myfontbi.json`` (bold italic). Keep
 the generated ``.z`` and ``.ctg.z`` files next to the ``.json`` files.
+A style without file in the ``fontPath`` is written with the regular font,
+the :ref:`configuration-check` reports it as a warning.
 
 Configure the directory and the font for the document type:
 
