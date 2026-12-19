@@ -31,7 +31,8 @@ tables (``<th>``) are bold by default:
    Please pay <b>within 14 days</b> to the <i>account below</i>.
 
 Each style is a separate font file, e.g. ``helveticab.json`` for bold, which
-is loaded only when it is used.
+is loaded only when it is used. Embedded fonts, e.g. own fonts or the fonts for
+PDF/A, contain only the characters used in the document.
 
 Generate the fonts of tc-lib-pdf-font
 =====================================

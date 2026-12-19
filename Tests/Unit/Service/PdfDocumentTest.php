@@ -288,6 +288,20 @@ final class PdfDocumentTest extends UnitTestCase
     }
 
     #[Test]
+    public function ownFontsAreEmbeddedWithTheUsedCharactersOnly(): void
+    {
+        $fontPath = $this->createFontPathWithFont('cartpdftest');
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('cartpdftest', 10.0, $fontPath));
+        $subject->addPage();
+        $subject->writeHtml('Subset', []);
+
+        $output = $subject->output();
+
+        self::assertMatchesRegularExpression('#/BaseFont\s*/[A-Z]{6}\+DejaVuSans\b#', $output);
+        self::assertLessThan(100000, strlen($output), 'The complete font has about 380 KB.');
+    }
+
+    #[Test]
     public function boldTextIsWrittenWithTheRegularFontIfTheFontPathHasNoBoldStyle(): void
     {
         $fontPath = $this->createFontPathWithFont('cartpdftest');
@@ -359,11 +373,11 @@ final class PdfDocumentTest extends UnitTestCase
     }
 
     /**
-     * @return list<string> the names of the fonts in the PDF, sorted
+     * @return list<string> the names of the fonts in the PDF without the prefix of a subset, e.g. "AAAAAB+", sorted
      */
     private function extractFontNames(PdfDocument $pdf): array
     {
-        preg_match_all('#/BaseFont\s*/([^\s/>]+)#', $pdf->output(), $matches);
+        preg_match_all('#/BaseFont\s*/(?:[A-Z]{6}\+)?([^\s/>]+)#', $pdf->output(), $matches);
         $fontNames = array_values(array_unique($matches[1]));
         sort($fontNames);
 
