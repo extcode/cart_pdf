@@ -18,23 +18,33 @@ use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\CartPdf\Service\PdfService;
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\StreamReader;
 use Smalot\PdfParser\Document;
+use Smalot\PdfParser\Element;
+use Smalot\PdfParser\Header;
+use Smalot\PdfParser\Page;
 use Smalot\PdfParser\Parser;
+use Smalot\PdfParser\PDFObject;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
- * Renders the PDFs with the TypoScript shipped by the extension and checks
+ * Renders the PDFs with the site sets of the extension and checks
  * the text a reader would find in the document.
  */
 #[CoversClass(PdfService::class)]
 final class PdfServiceTest extends FunctionalTestCase
 {
+    use SiteWithDocumentSets;
     use TestingFramework;
+    use TypedServices;
 
     private const BASE_GROSS_BY_SKU = [
         'CHAIR-ÄGÄIS' => 998.00,
@@ -51,12 +61,12 @@ final class PdfServiceTest extends FunctionalTestCase
         parent::setUp();
 
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/BaseDatabase.php');
+        $this->createSiteWithDocumentSets();
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItem.php');
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/Refund.php');
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-            ->withQueryParams(['id' => 1]);
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
     }
 
     protected function tearDown(): void
@@ -141,17 +151,14 @@ final class PdfServiceTest extends FunctionalTestCase
     }
 
     /**
-     * Header and footer use the font of the document, not TCPDF's default
-     * Helvetica, e.g. to embed all fonts for PDF/A. Checked are the fonts text
-     * is written with; TCPDF writes its hidden "Powered by TCPDF" line in
-     * Helvetica at size 1, which is not part of the document.
+     * Header and footer use the font of the document, not a default font, e.g.
+     * to embed all fonts for PDF/A. Checked are the fonts text is written with.
      */
     #[Test]
     public function invoiceUsesTheConfiguredFontInHeaderAndFooter(): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.font = times',
-            'module.tx_cartpdf.invoicePdf.font = times',
+        $this->writeDocumentSettings([
+            'invoice.font' => 'times',
         ]);
 
         $page = $this->parsePdf($this->renderDocument('invoice', 'with-font-times'))->getPages()[0];
@@ -159,10 +166,12 @@ final class PdfServiceTest extends FunctionalTestCase
         $fontsWithText = [];
         $currentFont = '';
         foreach ($page->getDataCommands() as $command) {
+            self::assertIsArray($command);
             $operator = $command['o'] ?? '';
-            if ($operator === 'Tf' && preg_match('/^\/?(\S+)\s+([\d.]+)/', (string)$command['c'], $matches)) {
-                $baseFont = (string)($page->getFont($matches[1])?->getDetails()['BaseFont'] ?? $matches[1]);
-                $currentFont = (float)$matches[2] === 1.0 ? '' : $baseFont;
+            $operands = $command['c'] ?? '';
+            if ($operator === 'Tf' && is_string($operands) && preg_match('/^\/?(\S+)\s+([\d.]+)/', $operands, $matches)) {
+                $baseFont = $page->getFont($matches[1])?->getDetails()['BaseFont'] ?? null;
+                $currentFont = is_string($baseFont) ? $baseFont : $matches[1];
             } elseif (in_array($operator, ['Tj', 'TJ'], true) && $currentFont !== '') {
                 $fontsWithText[$currentFont] = true;
             }
@@ -174,6 +183,83 @@ final class PdfServiceTest extends FunctionalTestCase
         }
     }
 
+    #[Test]
+    public function invoiceAppliesAnOwnStylesheetAfterTheStylesheetOfCartPdf(): void
+    {
+        $this->writeDocumentSettings([
+            'invoice.stylesheets.20' => 'EXT:cart_pdf/Tests/Functional/Fixtures/Css/UppercaseTableHeader.css',
+        ]);
+
+        $text = $this->extractText($this->renderDocument('invoice', 'with-own-stylesheet'));
+
+        self::assertStringContainsString('STOCK KEEPING UNIT', $text);
+    }
+
+    #[Test]
+    public function invoiceWithMissingStylesheetThrowsException(): void
+    {
+        $this->writeDocumentSettings([
+            'invoice.stylesheets.20' => 'EXT:cart_pdf/Tests/Functional/Fixtures/Css/Missing.css',
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->renderDocument('invoice');
+    }
+
+    /**
+     * cart_einvoice turns the invoice into a PDF/A-3 with an embedded
+     * e-invoice. PDF/A requires all fonts to be embedded, which the PDF/A
+     * fonts like pdfahelvetica are.
+     */
+    #[Test]
+    public function invoiceWithPdfaFontEmbedsAllFonts(): void
+    {
+        $this->writeDocumentSettings([
+            'invoice.font' => 'pdfahelvetica',
+        ]);
+
+        $fonts = $this->parsePdf($this->renderDocument('invoice', 'with-pdfa-font'))->getObjectsByType('Font');
+
+        self::assertNotEmpty($fonts);
+        foreach ($fonts as $font) {
+            self::assertInstanceOf(PDFObject::class, $font);
+            $fontHeader = $font->getHeader();
+            self::assertInstanceOf(Header::class, $fontHeader);
+            $baseFont = $fontHeader->get('BaseFont');
+            self::assertInstanceOf(Element::class, $baseFont);
+            $descriptor = $fontHeader->get('FontDescriptor');
+            self::assertInstanceOf(PDFObject::class, $descriptor, 'Font ' . $baseFont . ' has a font descriptor.');
+            $descriptorHeader = $descriptor->getHeader();
+            self::assertInstanceOf(Header::class, $descriptorHeader);
+            self::assertTrue(
+                $descriptorHeader->has('FontFile') || $descriptorHeader->has('FontFile2') || $descriptorHeader->has('FontFile3'),
+                'Font ' . $baseFont . ' is embedded.'
+            );
+        }
+    }
+
+    /**
+     * cart_einvoice imports the pages of the invoice with FPDI, whose free
+     * parser does not support all compression techniques of PDF.
+     */
+    #[Test]
+    public function invoiceCanBeImportedWithFpdi(): void
+    {
+        $fpdi = new Fpdi();
+
+        $pageCount = $fpdi->setSourceFile(StreamReader::createByString($this->renderDocument('invoice')));
+        for ($pageNumber = 1; $pageNumber <= $pageCount; $pageNumber++) {
+            $fpdi->AddPage();
+            $fpdi->useTemplate($fpdi->importPage($pageNumber));
+        }
+
+        self::assertSame(1, $pageCount);
+        $output = $fpdi->Output('S');
+        self::assertIsString($output);
+        self::assertStringStartsWith('%PDF-', $output);
+    }
+
     /**
      * Each line of text is a separate chunk in the PDF. A line that is too
      * long for its cell is wrapped and split into several chunks.
@@ -182,10 +268,12 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceRendersSmallTextLinesWithoutWrapping(): void
     {
         $page = $this->parsePdf($this->renderDocument('invoice'))->getPages()[0];
-        $lines = array_map(
-            fn(array $chunk): string => $this->normalizeText($chunk[1]),
-            $page->getDataTm()
-        );
+        $lines = [];
+        foreach ($page->getDataTm() as $chunk) {
+            self::assertIsArray($chunk);
+            self::assertIsString($chunk[1]);
+            $lines[] = $this->normalizeText($chunk[1]);
+        }
 
         self::assertContains('Muster GmbH * Musterstraße 0 * 00000 Musterstadt', $lines, 'Sender line fits in the address window.');
         self::assertContains('Geschäftsführer:', $lines, 'Footer labels fit in their column.');
@@ -206,7 +294,9 @@ final class PdfServiceTest extends FunctionalTestCase
             self::assertStringContainsString(sprintf('BULK-%03d Massenartikel Nr. %03d', $i, $i), $text);
         }
 
-        $lastPageText = $this->normalizeText(end($pages)->getText());
+        $lastPage = end($pages);
+        self::assertInstanceOf(Page::class, $lastPage);
+        $lastPageText = $this->normalizeText($lastPage->getText());
         self::assertStringContainsString(sprintf('Seite %1$d von %1$d', count($pages)), $lastPageText);
         self::assertStringContainsString('Total Price (gross) 1.022,89 €', $lastPageText);
 
@@ -260,10 +350,8 @@ final class PdfServiceTest extends FunctionalTestCase
         yield 'with subtotal and amount brought forward' => [[], true];
         yield 'without subtotal and amount brought forward' => [
             [
-                'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-                'plugin.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
-                'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-                'module.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
+                'invoice.body.order.pageSubtotal' => false,
+                'invoice.body.order.pageBroughtForward' => false,
             ],
             false,
         ];
@@ -274,17 +362,17 @@ final class PdfServiceTest extends FunctionalTestCase
      * the last product. The summary must not be split, and it must not stand
      * alone, so the last product moves to the next page as well.
      *
-     * @param list<string> $typoScript
+     * @param array<string, mixed> $settings
      */
     #[Test]
     #[DataProvider('summaryOptionsDataProvider')]
     public function invoiceMovesLastProductWithSummaryToNextPageIfSummaryDoesNotFit(
-        array $typoScript,
+        array $settings,
         bool $withSubtotal,
     ): void {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithSummaryNotFittingBelowLastProduct.php');
-        if ($typoScript !== []) {
-            $this->addTypoScript($typoScript);
+        if ($settings !== []) {
+            $this->writeDocumentSettings($settings);
         }
 
         $pages = $this->parsePdf($this->renderDocument(
@@ -315,9 +403,8 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceWithManyProductsWithoutPageSubtotalShowsOnlyBroughtForward(): void
     {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithManyProducts.php');
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
+        $this->writeDocumentSettings([
+            'invoice.body.order.pageSubtotal' => false,
         ]);
 
         $grossBySku = self::BASE_GROSS_BY_SKU;
@@ -335,11 +422,9 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceWithManyProductsWithoutPageSubtotalAndBroughtForwardHasNeither(): void
     {
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItemWithManyProducts.php');
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'plugin.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageSubtotal = 0',
-            'module.tx_cartpdf.invoicePdf.body.order.pageBroughtForward = 0',
+        $this->writeDocumentSettings([
+            'invoice.body.order.pageSubtotal' => false,
+            'invoice.body.order.pageBroughtForward' => false,
         ]);
 
         $document = $this->parsePdf($this->renderDocument('invoice', 'with-many-products-without-page-subtotal-and-brought-forward'));
@@ -373,7 +458,7 @@ final class PdfServiceTest extends FunctionalTestCase
                 break;
             }
         }
-        self::assertNotNull($lastPageIndex, 'The document has the summary.');
+        self::assertIsInt($lastPageIndex, 'The document has the summary.');
 
         $foundSkus = [];
         $subtotal = 0.0;
@@ -483,7 +568,7 @@ final class PdfServiceTest extends FunctionalTestCase
     {
         $lines = [];
         for ($uid = 3; $uid <= 60; $uid++) {
-            $lines[] = ['uid' => $uid, 'pid' => 1, 'refund' => 1, 'type' => 'free', 'title' => 'Goodwill ' . $uid, 'gross' => 1.00, 'net' => 0.84, 'tax' => 0.16, 'tax_class' => 1];
+            $lines[] = ['uid' => $uid, 'pid' => 1, 'refund' => 1, 'type' => 'free', 'title' => 'Goodwill ' . $uid, 'gross' => '1.00', 'net' => '0.84', 'tax' => '0.16', 'tax_class' => 1];
         }
         (new PhpDataSet())->import(['tx_cart_domain_model_order_refund_line' => $lines]);
 
@@ -500,7 +585,9 @@ final class PdfServiceTest extends FunctionalTestCase
         )));
         self::assertStringContainsString('Subtotal ' . $subtotal . ' €', $firstPage);
         self::assertStringContainsString('Brought forward from page 1 ' . $subtotal . ' €', $secondPage);
-        self::assertStringContainsString('Credited amount (gross)', $this->normalizeText(end($pages)->getText()));
+        $lastPage = end($pages);
+        self::assertInstanceOf(Page::class, $lastPage);
+        self::assertStringContainsString('Credited amount (gross)', $this->normalizeText($lastPage->getText()));
     }
 
     #[Test]
@@ -593,27 +680,14 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function addTemplateRootPath(string $templateRootPath): void
     {
-        $this->addTypoScript([
-            'plugin.tx_cartpdf.view.templateRootPaths.10 = ' . $templateRootPath,
-            'module.tx_cartpdf.view.templateRootPaths.10 = ' . $templateRootPath,
+        $this->writeDocumentSettings([
+            'view.templateRootPaths.10' => $templateRootPath,
         ]);
-    }
-
-    /**
-     * @param list<string> $lines
-     */
-    private function addTypoScript(array $lines): void
-    {
-        $this->getConnectionPool()->getConnectionForTable('sys_template')->update(
-            'sys_template',
-            ['config' => implode(PHP_EOL, $lines)],
-            ['uid' => 1]
-        );
     }
 
     private function renderDocument(string $documentType, string $scenario = ''): string
     {
-        $pdfContent = $this->get(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
+        $pdfContent = $this->getService(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? $documentType : $documentType . '-' . $scenario);
 
         return $pdfContent;
@@ -621,10 +695,10 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function renderCreditNote(string $scenario = ''): string
     {
-        $refund = $this->get(RefundRepository::class)->findByUid(1);
+        $refund = $this->getService(RefundRepository::class)->findByUid(1);
         self::assertInstanceOf(Refund::class, $refund);
 
-        $pdfContent = $this->get(PdfService::class)->renderDocumentOfSubject($this->getOrderItem(), $refund);
+        $pdfContent = $this->getService(PdfService::class)->renderDocumentOfSubject($this->getOrderItem(), $refund);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? 'creditNote' : 'creditNote-' . $scenario);
 
         return $pdfContent;
@@ -649,7 +723,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function getOrderItem(): OrderItem
     {
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
 
         return $orderItem;

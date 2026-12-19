@@ -16,7 +16,14 @@ use TYPO3\CMS\Core\Resource\Folder;
 
 interface FileServiceInterface
 {
+    /**
+     * @param array<mixed> $configuration
+     */
     public function getFolder(array $configuration, OrderItem $orderItem, string $pdfType): ?Folder;
 
+    /**
+     * @param array<mixed> $configuration
+     * @return non-empty-string
+     */
     public function getFilename(array $configuration, OrderItem $orderItem, string $pdfType): string;
 }

@@ -13,48 +13,28 @@ namespace Extcode\CartPdf\Service;
 
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
-use TYPO3\CMS\Core\Http\ApplicationType;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\StringUtility;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManager;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 use TYPO3\CMS\Extbase\Domain\Model\FileReference;
 use TYPO3\CMS\Extbase\Persistence\Generic\PersistenceManager;
 
 readonly class FileWriterService implements FileWriterServiceInterface
 {
-    private array $configuration;
-
     public function __construct(
-        private ConfigurationManager $configurationManager,
         private OrderItemRepository $orderItemRepository,
         private PersistenceManager $persistenceManager,
         private ResourceFactory $resourceFactory,
         private FileServiceInterface $fileService,
-    ) {
-        if (ApplicationType::fromRequest($GLOBALS['TYPO3_REQUEST'])->isBackend()) {
-            $pageId = (int)($GLOBALS['TYPO3_REQUEST']->getQueryParams()['id'] ?? 1);
-
-            $frameworkConfiguration = $this->configurationManager->getConfiguration(
-                ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK
-            );
-            $persistenceConfiguration = ['persistence' => ['storagePid' => $pageId]];
-            $this->configurationManager->setConfiguration(
-                array_merge($frameworkConfiguration, $persistenceConfiguration)
-            );
-        }
-
-        $this->configuration = $this->configurationManager->getConfiguration(
-            ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK,
-            'CartPdf'
-        );
-    }
+        private DocumentTypeConfigurations $documentTypeConfigurations,
+    ) {}
 
     public function writeContentToFile(OrderItem $orderItem, string $pdfType, string $fileContent): void
     {
-        $targetFolder = $this->fileService->getFolder($this->configuration[$pdfType . 'Pdf'], $orderItem, $pdfType);
+        $settings = $this->documentTypeConfigurations->findForOrderItem($orderItem, $pdfType)->settings;
+        $targetFolder = $this->fileService->getFolder($settings, $orderItem, $pdfType);
         if (is_null($targetFolder)) {
             return;
         }
@@ -64,7 +44,7 @@ readonly class FileWriterService implements FileWriterServiceInterface
         );
         $file->setContents($fileContent);
         $file->rename(
-            $this->fileService->getFilename($this->configuration[$pdfType . 'Pdf'], $orderItem, $pdfType)
+            $this->fileService->getFilename($settings, $orderItem, $pdfType)
         );
 
         $addPdfFunction = 'add' . ucfirst($pdfType) . 'Pdf';

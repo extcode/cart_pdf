@@ -19,6 +19,8 @@ use Extcode\Cart\Domain\Order\Fulfillment\Refund\RefundRepository;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\Cart\Event\Document\GenerateDocumentEvent;
 use Extcode\CartPdf\EventListener\Document\GenerateDocument;
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,6 +28,8 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Extbase\Domain\Model\FileReference;
+use TYPO3\CMS\Extbase\Persistence\ObjectStorage;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
@@ -36,7 +40,9 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 #[CoversClass(GenerateDocument::class)]
 final class GenerateDocumentTest extends FunctionalTestCase
 {
+    use SiteWithDocumentSets;
     use TestingFramework;
+    use TypedServices;
 
     protected array $testExtensionsToLoad = [
         'extcode/cart',
@@ -48,6 +54,7 @@ final class GenerateDocumentTest extends FunctionalTestCase
         parent::setUp();
 
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BaseDatabase.php');
+        $this->createSiteWithDocumentSets();
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/OrderItem.php');
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/BackendUserAndFileStorage.php');
         $this->setUpBackendUser(1);
@@ -57,8 +64,7 @@ final class GenerateDocumentTest extends FunctionalTestCase
         }
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-            ->withQueryParams(['id' => 1]);
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
     }
 
     protected function tearDown(): void
@@ -79,16 +85,19 @@ final class GenerateDocumentTest extends FunctionalTestCase
     #[DataProvider('pdfTypeDataProvider')]
     public function generatesDocumentAndAttachesItToOrderItem(string $pdfType, string $expectedFileName): void
     {
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
 
-        $this->get(EventDispatcherInterface::class)->dispatch(new GenerateDocumentEvent($orderItem, $pdfType));
+        $this->getService(EventDispatcherInterface::class)->dispatch(new GenerateDocumentEvent($orderItem, $pdfType));
 
         $getPdfs = 'get' . ucfirst($pdfType) . 'Pdfs';
-        $pdfs = $orderItem->$getPdfs()->toArray();
+        $pdfs = $orderItem->$getPdfs();
+        self::assertInstanceOf(ObjectStorage::class, $pdfs);
         self::assertCount(1, $pdfs);
 
-        $file = $pdfs[0]->getOriginalResource();
+        $pdf = $pdfs->toArray()[0];
+        self::assertInstanceOf(FileReference::class, $pdf);
+        $file = $pdf->getOriginalResource();
         self::assertSame($expectedFileName, $file->getName());
         self::assertSame('/tx_cart/' . $pdfType . '_pdf/', $file->getParentFolder()->getIdentifier());
         self::assertStringStartsWith('%PDF-', $file->getContents());
@@ -98,16 +107,16 @@ final class GenerateDocumentTest extends FunctionalTestCase
     public function generatesTheCreditNoteAndAttachesItToTheRefund(): void
     {
         $this->importPHPDataSet(__DIR__ . '/../../Fixtures/Refund.php');
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
-        $refund = $this->get(RefundRepository::class)->findByUid(1);
+        $refund = $this->getService(RefundRepository::class)->findByUid(1);
         self::assertInstanceOf(Refund::class, $refund);
 
-        $this->get(EventDispatcherInterface::class)->dispatch(
+        $this->getService(EventDispatcherInterface::class)->dispatch(
             new GenerateDocumentEvent($orderItem, Refund::DOCUMENT_TYPE, $refund)
         );
 
-        $pdfs = $this->get(CreditNotePdfRepository::class)->findByRefund($refund);
+        $pdfs = $this->getService(CreditNotePdfRepository::class)->findByRefund($refund);
         self::assertCount(1, $pdfs);
         $file = $pdfs[0]->getOriginalFile();
         self::assertSame('GS-2026-0003.pdf', $file->getName());

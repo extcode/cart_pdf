@@ -24,11 +24,6 @@ return [
             'clear' => 3,
             'include_static_file' => implode(',', [
                 'EXT:cart/Configuration/TypoScript',
-                'EXT:cart_pdf/Configuration/TypoScript',
-                'EXT:cart_pdf/Configuration/TypoScript/OrderPdf',
-                'EXT:cart_pdf/Configuration/TypoScript/InvoicePdf',
-                'EXT:cart_pdf/Configuration/TypoScript/DeliveryPdf',
-                'EXT:cart_pdf/Configuration/TypoScript/CreditNotePdf',
             ]),
         ],
     ],

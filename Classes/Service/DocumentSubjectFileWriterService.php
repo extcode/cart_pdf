@@ -15,8 +15,8 @@ use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Order\Document\DocumentSubject;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\CreditNotePdfRepository;
 use Extcode\Cart\Domain\Order\Fulfillment\Refund\Refund;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use InvalidArgumentException;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 
 /**
  * Stores the document of a subject, e.g. the credit note of a refund, and
@@ -25,8 +25,8 @@ use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 final readonly class DocumentSubjectFileWriterService implements DocumentSubjectFileWriterServiceInterface
 {
     public function __construct(
-        private ConfigurationManagerInterface $configurationManager,
         private FileServiceInterface $fileService,
+        private DocumentTypeConfigurations $documentTypeConfigurations,
         private CreditNotePdfRepository $creditNotePdfRepository,
     ) {}
 
@@ -43,13 +43,8 @@ final readonly class DocumentSubjectFileWriterService implements DocumentSubject
         }
 
         $pdfType = $documentSubject->getDocumentType();
-        $configuration = $this->configurationManager->getConfiguration(
-            ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK,
-            'CartPdf'
-        );
-        $pdfSettings = $configuration[$pdfType . 'Pdf'] ?? [];
-
-        $targetFolder = $this->fileService->getFolder(is_array($pdfSettings) ? $pdfSettings : [], $orderItem, $pdfType);
+        $pdfSettings = $this->documentTypeConfigurations->findForOrderItem($orderItem, $pdfType)->settings;
+        $targetFolder = $this->fileService->getFolder($pdfSettings, $orderItem, $pdfType);
         if ($targetFolder === null) {
             return;
         }
