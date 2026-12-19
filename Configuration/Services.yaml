@@ -28,3 +28,16 @@ services:
 
   Extcode\CartPdf\Service\FileService:
     public: true
+
+  Extcode\CartPdf\Configuration\DocumentTypeConfigurations:
+    public: true
+
+  Extcode\CartPdf\Configuration\Check\ConfigurationChecker:
+    public: true
+
+  Extcode\CartPdf\Configuration\Check\AccessChecker:
+    public: true
+
+  Extcode\CartPdf\Command\CheckConfigurationCommand: ~
+
+  Extcode\CartPdf\Command\CheckAccessCommand: ~

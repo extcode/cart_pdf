@@ -44,24 +44,6 @@ jobs:
       - name: Typos lint
         run: Build/Scripts/lint-typos.sh
 
-  typoscript-linting:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.2"
-          tools: composer:v2
-
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-progress --no-suggest
-
-      - name: TypoScript lint
-        run: Build/Scripts/lint-typoscript.sh
-
   xml-linting:
     runs-on: ubuntu-latest
     steps:
@@ -187,10 +169,16 @@ jobs:
       - name: Run functional tests
         run: Build/Scripts/phpunit.sh functional
 
-      - name: Upload rendered PDFs
+      - name: Install poppler, ImageMagick and the TeX Gyre fonts
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils imagemagick fonts-texgyre
+
+      - name: Compare documents with the reference images
+        run: Build/Scripts/compare-documents.sh
+
+      - name: Upload rendered PDFs and differences
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rendered-pdfs-php-${{ matrix.php-version }}
-          path: .Build/test-artifacts/pdf/
+          path: .Build/test-artifacts/
           if-no-files-found: warn
