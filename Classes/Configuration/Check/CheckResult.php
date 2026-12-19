@@ -26,13 +26,18 @@ final readonly class CheckResult
 
     /**
      * @param list<string> $problems
+     * @param list<string> $warnings
      */
-    public static function fromProblems(string $title, array $problems): self
+    public static function fromProblems(string $title, array $problems, array $warnings = []): self
     {
         return new self(
             $title,
-            $problems === [] ? ContextualFeedbackSeverity::OK : ContextualFeedbackSeverity::ERROR,
-            $problems,
+            match (true) {
+                $problems !== [] => ContextualFeedbackSeverity::ERROR,
+                $warnings !== [] => ContextualFeedbackSeverity::WARNING,
+                default => ContextualFeedbackSeverity::OK,
+            },
+            [...$problems, ...$warnings],
         );
     }
 }

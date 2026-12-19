@@ -45,6 +45,9 @@ cart_pdf renders the documents with its maintained successor
 *  The headings of tables (``th``) are bold, as tc-lib-pdf renders them by
    default. The stylesheet of cart_pdf aligns them left. TCPDF 6 rendered
    them like the other cells.
+*  The setting ``fontStyle`` is removed. It wrote all text of a document in
+   one style, e.g. bold. Parts of a text are written bold or italic with
+   HTML or CSS, see :ref:`fonts-bold-and-italic`.
 
 The documents look like before, small differences in the spacing are
 possible. The configuration moves to site settings, see
@@ -61,6 +64,8 @@ Migration
 
 *  Generate the fonts, see :ref:`fonts`. Convert own fonts with the tools of
    tc-lib-pdf-font and configure their directory with ``fontPath``.
+*  Remove ``fontStyle``. To write all text of a document in a style, add
+   e.g. ``div { font-weight: bold; }`` to an own stylesheet.
 *  Create a ``PdfDocument`` with ``PageMargins``,
    ``\Extcode\CartPdf\Domain\Model\Dto\PdfLayout`` and
    ``\Extcode\CartPdf\Domain\Model\Dto\PdfFont``, both can be created from

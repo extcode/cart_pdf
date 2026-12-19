@@ -13,17 +13,16 @@ namespace Extcode\CartPdf\Exception;
 
 final class MissingFontException extends \RuntimeException
 {
-    public static function forFont(string $family, string $style, string $fontPath, \Throwable $previous): self
+    public static function forFont(string $family, string $fontPath, \Throwable $previous): self
     {
         $searchedPaths = $fontPath === '' ? '' : ' in "' . $fontPath . '" and';
 
         return new self(
             sprintf(
-                'The font "%s" (style "%s") was not found%s in the fonts of tecnickcom/tc-lib-pdf-font. '
+                'The font "%s" was not found%s in the fonts of tecnickcom/tc-lib-pdf-font. '
                 . 'Generate the fonts or configure the fontPath, see '
                 . 'https://docs.typo3.org/p/extcode/cart-pdf/main/en-us/Administrator/Fonts/Index.html',
                 $family,
-                $style,
                 $searchedPaths,
             ),
             1797615931,

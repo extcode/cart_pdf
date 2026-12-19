@@ -46,6 +46,7 @@ final class PdfDocument
         $this->pdf = new Tcpdf('mm', true, false, true, '', null, $this->getFileOptions($resourcePaths));
         $this->pdf->setDefaultCellMargin(0.0, 0.0, 0.0, 0.0);
         $this->setCellPadding($this->layout->cellPadding);
+        $this->pdf->font = FontPathStack::replace($this->pdf->font, $this->font);
         $this->positionX = $margins->left;
         $this->positionY = $margins->top;
     }
@@ -297,27 +298,13 @@ final class PdfDocument
 
     private function selectFont(float $size): void
     {
-        $family = $this->font->family;
-        $style = $this->font->style;
-
         try {
-            $font = $this->pdf->font->insert($this->pdf->pon, $family, $style, $size, null, null, $this->findFontFile($family, $style));
+            $font = $this->pdf->font->insert($this->pdf->pon, $this->font->family, '', $size);
         } catch (FontException $exception) {
-            throw MissingFontException::forFont($family, $style, $this->font->path, $exception);
+            throw MissingFontException::forFont($this->font->family, $this->font->path, $exception);
         }
 
         $this->pdf->page->addContent($font['out']);
-    }
-
-    private function findFontFile(string $family, string $style): string
-    {
-        if ($this->font->path === '') {
-            return '';
-        }
-
-        $fontFile = rtrim($this->font->path, '/') . '/' . $family . strtolower($style) . '.json';
-
-        return is_readable($fontFile) ? $fontFile : '';
     }
 
     /**

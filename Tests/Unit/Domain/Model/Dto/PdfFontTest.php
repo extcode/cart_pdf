@@ -26,27 +26,35 @@ final class PdfFontTest extends UnitTestCase
         $font = PdfFont::createFromSettings([]);
 
         self::assertSame(PdfFont::DEFAULT_FAMILY, $font->family);
-        self::assertSame('', $font->style);
         self::assertSame(PdfFont::DEFAULT_SIZE, $font->size);
         self::assertSame('', $font->path);
     }
 
     /**
-     * tc-lib-pdf-font names the files of a font in lowercase and appends the
-     * style in lowercase, e.g. helveticab.json.
+     * tc-lib-pdf-font names the files of a font in lowercase, e.g.
+     * helvetica.json.
      */
     #[Test]
-    public function createFromSettingsNormalizesFamilyAndStyle(): void
+    public function createFromSettingsNormalizesTheFamily(): void
     {
         $font = PdfFont::createFromSettings([
             'font' => 'Helvetica',
-            'fontStyle' => 'bi',
             'fontSize' => '10',
         ]);
 
         self::assertSame('helvetica', $font->family);
-        self::assertSame('BI', $font->style);
         self::assertSame(10.0, $font->size);
+    }
+
+    #[Test]
+    public function findFileReturnsTheFileOfTheStyleInThePath(): void
+    {
+        $font = new PdfFont('Helvetica', 10.0, dirname(__DIR__, 5) . '/.Build/vendor/tecnickcom/tc-lib-pdf-font/target/fonts/core/');
+
+        self::assertStringEndsWith('/core/helvetica.json', $font->findFile());
+        self::assertStringEndsWith('/core/helveticabi.json', $font->findFile('bi'));
+        self::assertSame('', (new PdfFont('missingfont', 10.0, $font->path))->findFile());
+        self::assertSame('', (new PdfFont())->findFile(), 'Without path');
     }
 
     public static function invalidFontSizeDataProvider(): \Generator

@@ -22,8 +22,8 @@ checks:
 
 *  whether the fonts of ``tecnickcom/tc-lib-pdf-font`` are generated, see
    :ref:`fonts`,
-*  whether the configured ``font`` and ``fontStyle`` can be loaded and the
-   ``fontPath`` exists,
+*  whether the configured ``font`` can be loaded and the ``fontPath`` exists,
+   a missing bold or italic style in the ``fontPath`` is a warning,
 *  whether the stylesheets and the files configured in the settings, e.g. the
    logo, exist,
 *  whether the storage folder of the documents exists and the storage is

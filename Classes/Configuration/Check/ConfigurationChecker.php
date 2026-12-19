@@ -49,6 +49,7 @@ final readonly class ConfigurationChecker
             $results[] = CheckResult::fromProblems(
                 $documentTypeConfiguration->getTitle(),
                 $this->checkDocumentType($documentTypeConfiguration->settings),
+                $this->checkFontStyles(PdfFont::createFromSettings($documentTypeConfiguration->settings)),
             );
         }
 
@@ -70,6 +71,29 @@ final readonly class ConfigurationChecker
         return new CheckResult($title, ContextualFeedbackSeverity::WARNING, [
             'The fonts have not been generated. Generate them after each composer install, see ' . self::FONTS_DOCUMENTATION,
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function checkFontStyles(PdfFont $font): array
+    {
+        if ($font->findFile() === '') {
+            return [];
+        }
+
+        $warnings = [];
+        foreach (PdfFont::STYLES as $suffix) {
+            if ($font->findFile($suffix) === '') {
+                $warnings[] = sprintf(
+                    'The fontPath "%s" contains no file "%s", the text in this style is written with the regular font.',
+                    $font->path,
+                    $font->family . $suffix . '.json'
+                );
+            }
+        }
+
+        return $warnings;
     }
 
     /**

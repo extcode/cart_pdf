@@ -14,6 +14,7 @@ namespace Extcode\CartPdf\Tests\Unit\Service;
 use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
+use Extcode\CartPdf\Service\FontPathStack;
 use Extcode\CartPdf\Service\PageMargins;
 use Extcode\CartPdf\Service\PdfDocument;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -25,6 +26,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
 #[CoversClass(PdfDocument::class)]
+#[CoversClass(FontPathStack::class)]
 final class PdfDocumentTest extends UnitTestCase
 {
     private const TOP_MARGIN = 30.0;
@@ -75,7 +77,7 @@ final class PdfDocumentTest extends UnitTestCase
     #[Test]
     public function measureHtmlUsesTheLineHeightOfTheLayout(): void
     {
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(lineHeight: 2.0), new PdfFont('helvetica', '', 10.0));
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(lineHeight: 2.0), new PdfFont('helvetica', 10.0));
         $subject->addPage();
 
         self::assertEqualsWithDelta(10 * 2.0 * 25.4 / 72, $subject->measureHtml('content', []), 0.001);
@@ -87,7 +89,7 @@ final class PdfDocumentTest extends UnitTestCase
         $subject = new PdfDocument(
             new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN),
             new PdfLayout(css: 'span { text-transform: uppercase; }'),
-            new PdfFont('helvetica', '', 10.0),
+            new PdfFont('helvetica', 10.0),
         );
         $subject->addPage();
 
@@ -243,22 +245,18 @@ final class PdfDocumentTest extends UnitTestCase
     #[Test]
     public function unknownFontThrowsMissingFontException(): void
     {
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('missingfont', '', 10.0));
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('missingfont', 10.0));
 
         $this->expectException(MissingFontException::class);
 
         $subject->addPage();
     }
 
-    /**
-     * The font is copied under a name tc-lib-pdf-font does not provide, so
-     * it can only be found in the font path.
-     */
     #[Test]
     public function fontIsLoadedFromTheFontPath(): void
     {
         $fontPath = $this->createFontPathWithFont('cartpdftest');
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('cartpdftest', '', 10.0, $fontPath));
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('cartpdftest', 10.0, $fontPath));
         $subject->addPage();
 
         $subject->writeHtml('Custom font', []);
@@ -266,26 +264,69 @@ final class PdfDocumentTest extends UnitTestCase
         self::assertSame(['Custom font'], $this->extractPageTexts($subject));
     }
 
-    private function createFontPathWithFont(string $fontName): string
+    #[Test]
+    public function writeHtmlWritesBoldAndItalicPartsOfASentence(): void
+    {
+        $subject = $this->createSubject();
+
+        $subject->writeHtml('Pay <b>within 14 days</b> to the <i>account below</i>.', []);
+
+        self::assertSame(['Pay within 14 days to the account below.'], $this->extractPageTexts($subject));
+        self::assertSame(['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique'], $this->extractFontNames($subject));
+    }
+
+    #[Test]
+    public function boldAndItalicTextIsWrittenWithTheStylesOfTheFontPath(): void
+    {
+        $fontPath = $this->createFontPathWithFont('cartpdftest', ['b', 'i', 'bi']);
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('cartpdftest', 10.0, $fontPath));
+        $subject->addPage();
+
+        $subject->writeHtml('Regular <b>bold</b> <i>italic</i><table><tr><th>Heading</th></tr></table>', []);
+
+        self::assertSame(['DejaVuSans', 'DejaVuSans-Bold', 'DejaVuSans-Oblique'], $this->extractFontNames($subject), 'Only the used styles are embedded.');
+    }
+
+    #[Test]
+    public function boldTextIsWrittenWithTheRegularFontIfTheFontPathHasNoBoldStyle(): void
+    {
+        $fontPath = $this->createFontPathWithFont('cartpdftest');
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('cartpdftest', 10.0, $fontPath));
+        $subject->addPage();
+
+        $subject->writeHtml('Regular <b>bold</b><table><tr><th>Heading</th></tr></table>', []);
+
+        self::assertSame(['Regular bold Heading'], $this->extractPageTexts($subject));
+        self::assertSame(['DejaVuSans'], $this->extractFontNames($subject));
+    }
+
+    /**
+     * Copies the generated font DejaVu Sans with the given styles, e.g. 'b'
+     * for bold, under a name tc-lib-pdf-font does not provide, so it can only
+     * be found in the font path. The PDF names the fonts like DejaVu Sans.
+     *
+     * @param list<string> $styleSuffixes
+     */
+    private function createFontPathWithFont(string $fontName, array $styleSuffixes = []): string
     {
         $fontPath = dirname(__DIR__, 3) . '/.Build/cart_pdf_fonts_' . bin2hex(random_bytes(4));
         mkdir($fontPath);
         $this->fontPaths[] = $fontPath;
 
-        $fontDefinition = json_decode(
-            (string)file_get_contents(dirname(__DIR__, 3) . '/.Build/vendor/tecnickcom/tc-lib-pdf-font/target/fonts/core/helvetica.json'),
-            true
-        );
-        self::assertIsArray($fontDefinition);
-        $fontDefinition['name'] = $fontName;
-        file_put_contents($fontPath . '/' . $fontName . '.json', json_encode($fontDefinition));
+        $dejaVuPath = dirname(__DIR__, 3) . '/.Build/vendor/tecnickcom/tc-lib-pdf-font/target/fonts/dejavu/dejavusans';
+        foreach (['', ...$styleSuffixes] as $styleSuffix) {
+            copy($dejaVuPath . $styleSuffix . '.json', $fontPath . '/' . $fontName . $styleSuffix . '.json');
+            foreach (['.z', '.ctg.z'] as $extension) {
+                copy($dejaVuPath . $styleSuffix . $extension, $fontPath . '/dejavusans' . $styleSuffix . $extension);
+            }
+        }
 
         return $fontPath;
     }
 
     private function createSubject(): PdfDocument
     {
-        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('helvetica', '', 10.0));
+        $subject = new PdfDocument(new PageMargins(15.0, self::TOP_MARGIN, 15.0, self::BOTTOM_MARGIN), new PdfLayout(), new PdfFont('helvetica', 10.0));
         $subject->addPage();
 
         return $subject;
@@ -315,5 +356,17 @@ final class PdfDocumentTest extends UnitTestCase
             static fn(Page $page): string => trim((string)preg_replace('/\s+/u', ' ', $page->getText())),
             $document->getPages()
         ));
+    }
+
+    /**
+     * @return list<string> the names of the fonts in the PDF, sorted
+     */
+    private function extractFontNames(PdfDocument $pdf): array
+    {
+        preg_match_all('#/BaseFont\s*/([^\s/>]+)#', $pdf->output(), $matches);
+        $fontNames = array_values(array_unique($matches[1]));
+        sort($fontNames);
+
+        return $fontNames;
     }
 }
