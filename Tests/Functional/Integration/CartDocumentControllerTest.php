@@ -15,11 +15,14 @@ use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\Cart\Controller\Backend\Order\DocumentController;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Extbase\Domain\Model\FileReference;
+use TYPO3\CMS\Extbase\Persistence\ObjectStorage;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
@@ -29,6 +32,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 final class CartDocumentControllerTest extends FunctionalTestCase
 {
     use TestingFramework;
+    use TypedServices;
 
     protected array $testExtensionsToLoad = [
         'extcode/cart',
@@ -71,18 +75,21 @@ final class CartDocumentControllerTest extends FunctionalTestCase
     #[DataProvider('pdfTypeDataProvider')]
     public function generatesDocumentAndAttachesItToOrderItem(string $pdfType, string $expectedFileName): void
     {
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
 
-        $documentController = $this->get(DocumentController::class);
+        $documentController = $this->getService(DocumentController::class);
         $generatePdfDocument = new \ReflectionMethod($documentController, 'generatePdfDocument');
         $generatePdfDocument->invoke($documentController, $orderItem, $pdfType);
 
         $getPdfs = 'get' . ucfirst($pdfType) . 'Pdfs';
-        $pdfs = $orderItem->$getPdfs()->toArray();
+        $pdfs = $orderItem->$getPdfs();
+        self::assertInstanceOf(ObjectStorage::class, $pdfs);
         self::assertCount(1, $pdfs);
 
-        $file = $pdfs[0]->getOriginalResource();
+        $pdf = $pdfs->toArray()[0];
+        self::assertInstanceOf(FileReference::class, $pdf);
+        $file = $pdf->getOriginalResource();
         self::assertSame($expectedFileName, $file->getName());
         self::assertSame('/tx_cart/' . $pdfType . '_pdf/', $file->getParentFolder()->getIdentifier());
         self::assertStringStartsWith('%PDF-', $file->getContents());

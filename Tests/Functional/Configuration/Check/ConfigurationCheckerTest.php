@@ -16,6 +16,7 @@ use Extcode\CartPdf\Command\CheckConfigurationCommand;
 use Extcode\CartPdf\Configuration\Check\CheckResult;
 use Extcode\CartPdf\Configuration\Check\ConfigurationChecker;
 use Extcode\CartPdf\Report\ConfigurationStatus;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
@@ -32,6 +33,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
 {
     use SiteWithDocumentFolders;
     use TestingFramework;
+    use TypedServices;
 
     protected array $coreExtensionsToLoad = [
         'reports',
@@ -121,7 +123,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function commandIsRegistered(): void
     {
-        self::assertTrue($this->get(CommandRegistry::class)->has('cart_pdf:check'));
+        self::assertTrue($this->getService(CommandRegistry::class)->has('cart_pdf:check'));
     }
 
     #[Test]
@@ -129,7 +131,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     {
         $this->addTypoScript(['module.tx_cartpdf.invoicePdf.font = missingfont']);
 
-        $commandTester = new CommandTester(new CheckConfigurationCommand($this->get(ConfigurationChecker::class)));
+        $commandTester = new CommandTester(new CheckConfigurationCommand($this->getService(ConfigurationChecker::class)));
         $commandTester->execute([]);
 
         self::assertSame(Command::FAILURE, $commandTester->getStatusCode());
@@ -139,7 +141,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     #[Test]
     public function commandSucceedsWithoutProblems(): void
     {
-        $commandTester = new CommandTester(new CheckConfigurationCommand($this->get(ConfigurationChecker::class)));
+        $commandTester = new CommandTester(new CheckConfigurationCommand($this->getService(ConfigurationChecker::class)));
         $commandTester->execute([]);
 
         self::assertSame(Command::SUCCESS, $commandTester->getStatusCode());
@@ -150,7 +152,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     {
         $this->addTypoScript(['module.tx_cartpdf.invoicePdf.header.html.logo.file = EXT:cart_pdf/<Missing>.png']);
 
-        $status = (new ConfigurationStatus($this->get(ConfigurationChecker::class)))->getStatus()['Site "main": invoicePdf'];
+        $status = (new ConfigurationStatus($this->getService(ConfigurationChecker::class)))->getStatus()['Site "main": invoicePdf'];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->getSeverity());
         self::assertSame('The file &quot;EXT:cart_pdf/&lt;Missing&gt;.png&quot; does not exist.', $status->getMessage());
@@ -162,7 +164,7 @@ final class ConfigurationCheckerTest extends FunctionalTestCase
     private function check(): array
     {
         $results = [];
-        foreach ($this->get(ConfigurationChecker::class)->check() as $result) {
+        foreach ($this->getService(ConfigurationChecker::class)->check() as $result) {
             $results[$result->title] = $result;
         }
 

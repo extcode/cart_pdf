@@ -14,6 +14,7 @@ namespace Extcode\CartPdf\Service;
 use Com\Tecnick\Pdf\Font\Exception as FontException;
 use Com\Tecnick\Pdf\Tcpdf;
 use Composer\InstalledVersions;
+use Extcode\CartPdf\Configuration\SettingsArray;
 use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
@@ -112,7 +113,7 @@ final class PdfDocument
      * content. Content which does not fit on the current page continues on
      * the next pages.
      *
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      */
     public function writeHtml(string $content, array $config): void
     {
@@ -131,7 +132,7 @@ final class PdfDocument
      * Content with a fixed position (positionY) and content that does not
      * fit on an empty page either are written as they are.
      *
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      */
     public function writeHtmlOnOnePage(string $content, array $config): void
     {
@@ -152,7 +153,7 @@ final class PdfDocument
      * Lays out the content without writing it. Returns the height the content
      * needs, or null if it does not fit on the current page.
      *
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      */
     public function measureHtml(string $content, array $config): ?float
     {
@@ -206,26 +207,26 @@ final class PdfDocument
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      * @return array{x: float, y: float, width: float, height: float}
      */
     private function getCell(array $config): array
     {
         $positionX = $this->positionX;
-        if (isset($config['positionX']) && is_numeric($config['positionX'])) {
+        if (is_numeric($config['positionX'] ?? null)) {
             $positionX = (float)$config['positionX'];
         }
 
         $positionY = $this->positionY;
-        if (isset($config['positionY']) && is_numeric($config['positionY'])) {
+        if (is_numeric($config['positionY'] ?? null)) {
             $positionY = (float)$config['positionY'];
-        } elseif (isset($config['spacingY']) && is_numeric($config['spacingY'])) {
+        } elseif (is_numeric($config['spacingY'] ?? null)) {
             $positionY += (float)$config['spacingY'];
         }
 
         // TCPDF 6 shortened cells which reach beyond the right margin.
         $maxWidth = $this->getPageWidth() - $this->margins->right - $positionX;
-        $width = (float)($config['width'] ?? 0.0);
+        $width = SettingsArray::getFloat($config, 'width');
         if ($width <= 0.0 || $width > $maxWidth) {
             $width = $maxWidth;
         }
@@ -234,12 +235,12 @@ final class PdfDocument
             'x' => $positionX,
             'y' => $positionY,
             'width' => $width,
-            'height' => (float)($config['height'] ?? 0.0),
+            'height' => SettingsArray::getFloat($config, 'height'),
         ];
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      */
     private function wrapHtml(string $content, array $config): string
     {
@@ -271,7 +272,7 @@ final class PdfDocument
 
     /**
      * @template T
-     * @param array<string, mixed> $config
+     * @param array<mixed> $config
      * @param callable(): T $write
      * @return T
      */

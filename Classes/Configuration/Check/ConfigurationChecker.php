@@ -12,6 +12,7 @@ namespace Extcode\CartPdf\Configuration\Check;
  */
 
 use Composer\InstalledVersions;
+use Extcode\CartPdf\Configuration\SettingsArray;
 use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Extcode\CartPdf\Exception\MissingFontException;
@@ -71,7 +72,7 @@ final readonly class ConfigurationChecker
     }
 
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      * @return list<string>
      */
     private function checkDocumentType(array $settings): array
@@ -86,8 +87,9 @@ final readonly class ConfigurationChecker
         }
 
         $font = PdfFont::createFromSettings($settings);
-        if (($settings['fontPath'] ?? '') !== '' && !is_dir($font->path)) {
-            $problems[] = sprintf('The fontPath "%s" does not exist.', $settings['fontPath']);
+        $fontPath = SettingsArray::getString($settings, 'fontPath');
+        if ($fontPath !== '' && !is_dir($font->path)) {
+            $problems[] = sprintf('The fontPath "%s" does not exist.', $fontPath);
         }
 
         try {
@@ -104,7 +106,7 @@ final readonly class ConfigurationChecker
     }
 
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      * @return list<string>
      */
     private function checkFiles(array $settings): array
@@ -125,13 +127,13 @@ final readonly class ConfigurationChecker
     }
 
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      * @return list<string>
      */
     private function checkStorageFolder(array $settings): array
     {
-        $storageUid = (int)($settings['storageRepository'] ?? 0);
-        $folderIdentifier = (string)($settings['storageFolder'] ?? '');
+        $storageUid = SettingsArray::getInt($settings, 'storageRepository');
+        $folderIdentifier = SettingsArray::getString($settings, 'storageFolder');
 
         $storage = $this->storageRepository->findByUid($storageUid);
         if (!$storage instanceof ResourceStorage) {

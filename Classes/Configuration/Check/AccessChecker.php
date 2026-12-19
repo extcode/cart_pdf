@@ -11,6 +11,7 @@ namespace Extcode\CartPdf\Configuration\Check;
  * LICENSE file that was distributed with this source code.
  */
 
+use Extcode\CartPdf\Configuration\SettingsArray;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\RequestFactory;
 use TYPO3\CMS\Core\Resource\FileInterface;
@@ -60,8 +61,8 @@ final readonly class AccessChecker
         $title = $documentTypeConfiguration->getTitle();
         $settings = $documentTypeConfiguration->settings;
 
-        $storage = $this->storageRepository->findByUid((int)($settings['storageRepository'] ?? 0));
-        $folderIdentifier = (string)($settings['storageFolder'] ?? '');
+        $storage = $this->storageRepository->findByUid(SettingsArray::getInt($settings, 'storageRepository'));
+        $folderIdentifier = SettingsArray::getString($settings, 'storageFolder');
         if (!$storage instanceof ResourceStorage || !$storage->hasFolder($folderIdentifier)) {
             return new CheckResult($title, ContextualFeedbackSeverity::WARNING, [
                 'The storage folder does not exist, check the configuration with the command cart_pdf:check.',

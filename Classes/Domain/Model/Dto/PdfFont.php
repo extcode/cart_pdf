@@ -36,7 +36,7 @@ final readonly class PdfFont
     }
 
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      */
     public static function createFromSettings(array $settings): self
     {

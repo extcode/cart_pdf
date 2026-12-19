@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Extcode\CartPdf\Domain\Model\Dto;
 
+use Extcode\CartPdf\Configuration\SettingsArray;
+
 /*
  * This file is part of the package extcode/cart-pdf.
  *
@@ -25,11 +27,14 @@ class PdfDemand
         private bool $addressFieldMarksEnabled = self::DEFAULT_ADDRESS_FIELD_MARKS_ENABLED,
     ) {}
 
+    /**
+     * @param array<mixed> $settings
+     */
     public static function createFromSettings(array $settings): self
     {
         return new self(
-            (int)($settings['debug'] ?? self::DEFAULT_DEBUG),
-            (int)($settings['fontSize'] ?? self::DEFAULT_FONT_SIZE),
+            SettingsArray::getInt($settings, 'debug', self::DEFAULT_DEBUG),
+            SettingsArray::getInt($settings, 'fontSize', self::DEFAULT_FONT_SIZE),
             (bool)($settings['enableFoldMarks'] ?? self::DEFAULT_FOLD_MARKS_ENABLED),
             (bool)($settings['enableAddressFieldMarks'] ?? self::DEFAULT_ADDRESS_FIELD_MARKS_ENABLED)
         );

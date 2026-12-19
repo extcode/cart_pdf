@@ -11,6 +11,7 @@ namespace Extcode\CartPdf\Domain\Model\Dto;
  * LICENSE file that was distributed with this source code.
  */
 
+use Extcode\CartPdf\Configuration\SettingsArray;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 final readonly class PdfLayout
@@ -36,27 +37,17 @@ final readonly class PdfLayout
     ) {}
 
     /**
-     * @param array<string, mixed> $settings
+     * @param array<mixed> $settings
      */
     public static function createFromSettings(array $settings): self
     {
         return new self(
-            self::getFloat($settings, 'lineHeight', self::DEFAULT_LINE_HEIGHT),
-            self::getFloat($settings, 'lineWidth', self::DEFAULT_LINE_WIDTH),
-            self::getFloat($settings, 'cellPadding', self::DEFAULT_CELL_PADDING),
+            SettingsArray::getFloat($settings, 'lineHeight', self::DEFAULT_LINE_HEIGHT),
+            SettingsArray::getFloat($settings, 'lineWidth', self::DEFAULT_LINE_WIDTH),
+            SettingsArray::getFloat($settings, 'cellPadding', self::DEFAULT_CELL_PADDING),
             self::readStylesheets($settings['stylesheets'] ?? []),
             self::getDrawColor($settings['drawColor'] ?? null),
         );
-    }
-
-    /**
-     * @param array<string, mixed> $settings
-     */
-    private static function getFloat(array $settings, string $key, float $default): float
-    {
-        $value = $settings[$key] ?? null;
-
-        return is_numeric($value) ? (float)$value : $default;
     }
 
     /**

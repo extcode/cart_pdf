@@ -15,12 +15,16 @@ use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
 use Extcode\CartPdf\Service\PdfService;
+use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use setasign\Fpdi\Fpdi;
 use setasign\Fpdi\PdfParser\StreamReader;
 use Smalot\PdfParser\Document;
+use Smalot\PdfParser\Element;
+use Smalot\PdfParser\Header;
+use Smalot\PdfParser\Page;
 use Smalot\PdfParser\Parser;
 use Smalot\PdfParser\PDFObject;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
@@ -35,6 +39,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 final class PdfServiceTest extends FunctionalTestCase
 {
     use TestingFramework;
+    use TypedServices;
 
     private const BASE_GROSS_BY_SKU = [
         'CHAIR-ÄGÄIS' => 998.00,
@@ -182,10 +187,15 @@ final class PdfServiceTest extends FunctionalTestCase
 
         self::assertNotEmpty($fonts);
         foreach ($fonts as $font) {
-            $baseFont = (string)$font->getHeader()->get('BaseFont');
-            $descriptor = $font->getHeader()->get('FontDescriptor');
+            self::assertInstanceOf(PDFObject::class, $font);
+            $fontHeader = $font->getHeader();
+            self::assertInstanceOf(Header::class, $fontHeader);
+            $baseFont = $fontHeader->get('BaseFont');
+            self::assertInstanceOf(Element::class, $baseFont);
+            $descriptor = $fontHeader->get('FontDescriptor');
             self::assertInstanceOf(PDFObject::class, $descriptor, 'Font ' . $baseFont . ' has a font descriptor.');
             $descriptorHeader = $descriptor->getHeader();
+            self::assertInstanceOf(Header::class, $descriptorHeader);
             self::assertTrue(
                 $descriptorHeader->has('FontFile') || $descriptorHeader->has('FontFile2') || $descriptorHeader->has('FontFile3'),
                 'Font ' . $baseFont . ' is embedded.'
@@ -209,7 +219,9 @@ final class PdfServiceTest extends FunctionalTestCase
         }
 
         self::assertSame(1, $pageCount);
-        self::assertStringStartsWith('%PDF-', $fpdi->Output('S'));
+        $output = $fpdi->Output('S');
+        self::assertIsString($output);
+        self::assertStringStartsWith('%PDF-', $output);
     }
 
     /**
@@ -220,10 +232,12 @@ final class PdfServiceTest extends FunctionalTestCase
     public function invoiceRendersSmallTextLinesWithoutWrapping(): void
     {
         $page = $this->parsePdf($this->renderDocument('invoice'))->getPages()[0];
-        $lines = array_map(
-            fn(array $chunk): string => $this->normalizeText($chunk[1]),
-            $page->getDataTm()
-        );
+        $lines = [];
+        foreach ($page->getDataTm() as $chunk) {
+            self::assertIsArray($chunk);
+            self::assertIsString($chunk[1]);
+            $lines[] = $this->normalizeText($chunk[1]);
+        }
 
         self::assertContains('Muster GmbH * Musterstraße 0 * 00000 Musterstadt', $lines, 'Sender line fits in the address window.');
         self::assertContains('Geschäftsführer:', $lines, 'Footer labels fit in their column.');
@@ -244,7 +258,9 @@ final class PdfServiceTest extends FunctionalTestCase
             self::assertStringContainsString(sprintf('BULK-%03d Massenartikel Nr. %03d', $i, $i), $text);
         }
 
-        $lastPageText = $this->normalizeText(end($pages)->getText());
+        $lastPage = end($pages);
+        self::assertInstanceOf(Page::class, $lastPage);
+        $lastPageText = $this->normalizeText($lastPage->getText());
         self::assertStringContainsString(sprintf('Seite %1$d von %1$d', count($pages)), $lastPageText);
         self::assertStringContainsString('Total Price (gross) 1.022,89 €', $lastPageText);
 
@@ -404,7 +420,7 @@ final class PdfServiceTest extends FunctionalTestCase
                 break;
             }
         }
-        self::assertNotNull($lastPageIndex, 'The document has the summary.');
+        self::assertIsInt($lastPageIndex, 'The document has the summary.');
 
         $foundSkus = [];
         $subtotal = 0.0;
@@ -591,7 +607,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function renderDocument(string $documentType, string $scenario = ''): string
     {
-        $pdfContent = $this->get(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
+        $pdfContent = $this->getService(PdfService::class)->renderDocument($this->getOrderItem(), $documentType);
         $this->keepAsArtifact($pdfContent, $scenario === '' ? $documentType : $documentType . '-' . $scenario);
 
         return $pdfContent;
@@ -616,7 +632,7 @@ final class PdfServiceTest extends FunctionalTestCase
 
     private function getOrderItem(): OrderItem
     {
-        $orderItem = $this->get(OrderItemRepository::class)->findByUid(1);
+        $orderItem = $this->getService(OrderItemRepository::class)->findByUid(1);
         self::assertInstanceOf(OrderItem::class, $orderItem);
 
         return $orderItem;
