@@ -15,6 +15,7 @@ use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\Cart\Controller\Backend\Order\DocumentController;
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Repository\Order\ItemRepository as OrderItemRepository;
+use Extcode\CartPdf\Tests\Functional\SiteWithDocumentSets;
 use Extcode\CartPdf\Tests\Functional\TypedServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,6 +32,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
  */
 final class CartDocumentControllerTest extends FunctionalTestCase
 {
+    use SiteWithDocumentSets;
     use TestingFramework;
     use TypedServices;
 
@@ -44,6 +46,7 @@ final class CartDocumentControllerTest extends FunctionalTestCase
         parent::setUp();
 
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/BaseDatabase.php');
+        $this->createSiteWithDocumentSets();
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/OrderItem.php');
         $this->importPHPDataSet(__DIR__ . '/../Fixtures/BackendUserAndFileStorage.php');
         $this->setUpBackendUser(1);
@@ -53,8 +56,7 @@ final class CartDocumentControllerTest extends FunctionalTestCase
         }
 
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://localhost/typo3/'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
-            ->withQueryParams(['id' => 1]);
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
     }
 
     protected function tearDown(): void

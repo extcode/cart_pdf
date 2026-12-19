@@ -15,7 +15,7 @@ use Codappix\Typo3PhpDatasets\TestingFramework;
 use Extcode\CartPdf\Command\CheckAccessCommand;
 use Extcode\CartPdf\Configuration\Check\AccessChecker;
 use Extcode\CartPdf\Configuration\Check\CheckResult;
-use Extcode\CartPdf\Configuration\Check\DocumentTypeConfigurations;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use Extcode\CartPdf\Report\AccessStatus;
 use Extcode\CartPdf\Tests\Functional\Fixtures\FakeWebServer;
 use Extcode\CartPdf\Tests\Functional\TypedServices;
@@ -38,7 +38,7 @@ final class AccessCheckerTest extends FunctionalTestCase
     use TestingFramework;
     use TypedServices;
 
-    private const INVOICE = 'Site "main": invoicePdf';
+    private const INVOICE = 'Site "main": invoice';
 
     protected array $coreExtensionsToLoad = [
         'reports',
@@ -138,10 +138,7 @@ final class AccessCheckerTest extends FunctionalTestCase
     #[Test]
     public function documentsAreReportedIfTheBaseOfTheSiteHasNoDomain(): void
     {
-        GeneralUtility::writeFile(
-            $this->instancePath . '/typo3conf/sites/main/config.yaml',
-            "rootPageId: 1\nbase: /\nlanguages:\n  - languageId: 0\n    title: English\n    locale: en_US.UTF-8\n    base: /\n"
-        );
+        $this->createSiteWithDocumentSets('/');
 
         $result = $this->check(FakeWebServer::serving($this->instancePath))[self::INVOICE];
 
@@ -190,7 +187,7 @@ final class AccessCheckerTest extends FunctionalTestCase
         $statuses = (new AccessStatus($this->createChecker(FakeWebServer::denyingAccess())))->getStatus();
 
         self::assertSame(
-            ['Site "main": orderPdf', 'Site "main": invoicePdf', 'Site "main": deliveryPdf'],
+            ['Site "main": order', 'Site "main": invoice', 'Site "main": delivery'],
             array_keys($statuses)
         );
     }
@@ -235,9 +232,9 @@ final class AccessCheckerTest extends FunctionalTestCase
             'is_writable' => 1,
             'is_online' => 1,
         ]);
-        $this->addTypoScript([
-            'module.tx_cartpdf.invoicePdf.storageRepository = 2',
-            'module.tx_cartpdf.invoicePdf.storageFolder = invoice_pdf',
+        $this->writeDocumentSettings([
+            'invoice.storageRepository' => 2,
+            'invoice.storageFolder' => 'invoice_pdf',
         ]);
     }
 

@@ -96,18 +96,6 @@ let
     '';
   };
 
-  projectLintTypoScript = pkgs.writeShellApplication {
-    name = "project-lint-typoscript";
-
-    runtimeInputs = [
-      php
-    ];
-
-    text = ''
-      "$PROJECT_ROOT/Build/Scripts/lint-typoscript.sh"
-    '';
-  };
-
   projectLintXml = pkgs.writeShellApplication {
     name = "project-lint-xml";
 
@@ -138,7 +126,6 @@ let
     runtimeInputs = [
       projectLintPhp
       projectLintTypos
-      projectLintTypoScript
       projectLintXml
       projectLintYaml
     ];
@@ -146,7 +133,6 @@ let
     text = ''
       project-lint-php
       project-lint-typos
-      project-lint-typoscript
       project-lint-xml
       project-lint-yaml
     '';
@@ -225,7 +211,6 @@ in pkgs.mkShell {
     projectLintPhp
     projectLintTypos
     projectLintTyposFix
-    projectLintTypoScript
     projectLintXml
     projectLintYaml
     projectPhpstan

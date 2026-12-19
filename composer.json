@@ -58,7 +58,6 @@
     "require-dev": {
         "codappix/typo3-php-datasets": "^2.0",
         "friendsofphp/php-cs-fixer": "^3.59",
-        "helmich/typo3-typoscript-lint": "^3.2",
         "phpstan/phpstan": "^2.1",
         "setasign/fpdf": "^1.8",
         "setasign/fpdi": "^2.6",
@@ -82,14 +81,12 @@
         "project:lint": [
             "@project:lint:php",
             "@project:lint:typos",
-            "@project:lint:typoscript",
             "@project:lint:xml",
             "@project:lint:yaml"
         ],
         "project:lint:php": "Build/Scripts/lint-php.sh",
         "project:lint:typos": "Build/Scripts/lint-typos.sh",
         "project:lint:typos:fix": "Build/Scripts/lint-typos.sh --fix",
-        "project:lint:typoscript": "Build/Scripts/lint-typoscript.sh",
         "project:lint:xml": "Build/Scripts/lint-xml.sh",
         "project:lint:yaml": "Build/Scripts/lint-yaml.sh",
         "project:phpstan": "Build/Scripts/phpstan.sh",

@@ -51,7 +51,7 @@ final readonly class PdfLayout
     }
 
     /**
-     * TypoScript configures the color as "red,green,blue", e.g. "0,0,0".
+     * The site settings configure the color as "red,green,blue", e.g. "0,0,0".
      */
     private static function getDrawColor(mixed $drawColor): string
     {

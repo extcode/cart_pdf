@@ -1,0 +1,457 @@
+categories:
+  extcode.cartPdf.order:
+    label: 'Order PDF'
+    parent: extcode.cartPdf
+settings:
+  extcode.cartPdf.order.storageRepository:
+    label: storageRepository
+    type: int
+    default: 1
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.storageFolder:
+    label: storageFolder
+    type: string
+    default: tx_cart/order_pdf
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.fontSize:
+    label: fontSize
+    type: number
+    default: 10
+    description: 'Font size in pt'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.font:
+    label: font
+    type: string
+    default: helvetica
+    description: 'Font family, e.g. helvetica, times or a font of fontPath'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.fontPath:
+    label: fontPath
+    type: string
+    default: ''
+    description: 'Directory with own fonts, e.g. EXT:site_package/Resources/Private/Fonts/'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.drawColor:
+    label: drawColor
+    type: string
+    default: '0,0,0'
+    description: 'Color of the lines as "red,green,blue"'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.lineHeight:
+    label: lineHeight
+    type: number
+    default: 1.25
+    description: 'Line height of the HTML parts as a factor of the font size'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.lineWidth:
+    label: lineWidth
+    type: number
+    default: 0.2
+    description: 'Width of the lines without an own style.width, in mm'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.cellPadding:
+    label: cellPadding
+    type: number
+    default: 1
+    description: 'Left and right padding of the HTML parts, in mm'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.stylesheets.10:
+    label: stylesheets.10
+    type: string
+    default: 'EXT:cart_pdf/Resources/Private/Css/Document.css'
+    description: 'Stylesheet for all HTML parts, add an own one with a higher key'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.enableFoldMarks:
+    label: enableFoldMarks
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.enableAddressFieldMarks:
+    label: enableAddressFieldMarks
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.margin:
+    label: header.margin
+    type: number
+    default: 30
+    description: 'Top margin of the pages, in mm'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.logo.width:
+    label: header.html.logo.width
+    type: number
+    default: 50
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.logo.positionX:
+    label: header.html.logo.positionX
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.logo.positionY:
+    label: header.html.logo.positionY
+    type: number
+    default: 5
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.logo.templatePath:
+    label: header.html.logo.templatePath
+    type: string
+    default: /OrderPdf/Header/
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.logo.file:
+    label: header.html.logo.file
+    type: string
+    default: 'EXT:cart_pdf/Documentation/Images/cart_pdf_logo.png'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.width:
+    label: header.html.content.width
+    type: number
+    default: 120
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.positionX:
+    label: header.html.content.positionX
+    type: number
+    default: 80
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.positionY:
+    label: header.html.content.positionY
+    type: number
+    default: 5
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.templatePath:
+    label: header.html.content.templatePath
+    type: string
+    default: /OrderPdf/Header/
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.fontSize:
+    label: header.html.content.fontSize
+    type: number
+    default: 8
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.html.content.align:
+    label: header.html.content.align
+    type: string
+    default: R
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.line.1.x1:
+    label: header.line.1.x1
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.line.1.y1:
+    label: header.line.1.y1
+    type: number
+    default: 24
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.line.1.x2:
+    label: header.line.1.x2
+    type: number
+    default: 200
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.line.1.y2:
+    label: header.line.1.y2
+    type: number
+    default: 24
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.header.line.1.style.width:
+    label: header.line.1.style.width
+    type: number
+    default: 0.5
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.margin:
+    label: footer.margin
+    type: number
+    default: 40
+    description: 'Bottom margin of the pages, in mm'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.width:
+    label: footer.html.content.width
+    type: number
+    default: 190
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.height:
+    label: footer.html.content.height
+    type: number
+    default: 35
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.positionX:
+    label: footer.html.content.positionX
+    type: number
+    default: 15
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.positionY:
+    label: footer.html.content.positionY
+    type: number
+    default: 265
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.templatePath:
+    label: footer.html.content.templatePath
+    type: string
+    default: /OrderPdf/Footer/
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.content.fontSize:
+    label: footer.html.content.fontSize
+    type: number
+    default: 8
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.width:
+    label: footer.html.page.width
+    type: number
+    default: 100
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.height:
+    label: footer.html.page.height
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.positionX:
+    label: footer.html.page.positionX
+    type: number
+    default: 115
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.positionY:
+    label: footer.html.page.positionY
+    type: number
+    default: 290
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.templatePath:
+    label: footer.html.page.templatePath
+    type: string
+    default: /OrderPdf/Footer/
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.fontSize:
+    label: footer.html.page.fontSize
+    type: number
+    default: 8
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.html.page.align:
+    label: footer.html.page.align
+    type: string
+    default: R
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.line.1.x1:
+    label: footer.line.1.x1
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.line.1.y1:
+    label: footer.line.1.y1
+    type: number
+    default: 262
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.line.1.x2:
+    label: footer.line.1.x2
+    type: number
+    default: 200
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.line.1.y2:
+    label: footer.line.1.y2
+    type: number
+    default: 262
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.footer.line.1.style.width:
+    label: footer.line.1.style.width
+    type: number
+    default: 0.5
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.envelopeAddress.width:
+    label: letterhead.html.envelopeAddress.width
+    type: number
+    default: 83
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.envelopeAddress.height:
+    label: letterhead.html.envelopeAddress.height
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.envelopeAddress.positionX:
+    label: letterhead.html.envelopeAddress.positionX
+    type: number
+    default: 21
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.envelopeAddress.positionY:
+    label: letterhead.html.envelopeAddress.positionY
+    type: number
+    default: 46
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.envelopeAddress.fontSize:
+    label: letterhead.html.envelopeAddress.fontSize
+    type: number
+    default: 6
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.invoiceAddress.width:
+    label: letterhead.html.invoiceAddress.width
+    type: number
+    default: 83
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.invoiceAddress.height:
+    label: letterhead.html.invoiceAddress.height
+    type: number
+    default: 33
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.invoiceAddress.positionX:
+    label: letterhead.html.invoiceAddress.positionX
+    type: number
+    default: 21
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.invoiceAddress.positionY:
+    label: letterhead.html.invoiceAddress.positionY
+    type: number
+    default: 56
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.date.width:
+    label: letterhead.html.date.width
+    type: number
+    default: 60
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.date.height:
+    label: letterhead.html.date.height
+    type: number
+    default: 5
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.date.positionX:
+    label: letterhead.html.date.positionX
+    type: number
+    default: 130
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.date.positionY:
+    label: letterhead.html.date.positionY
+    type: number
+    default: 84
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.letterhead.html.date.align:
+    label: letterhead.html.date.align
+    type: string
+    default: R
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.before.html.overview.width:
+    label: body.before.html.overview.width
+    type: number
+    default: 170
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.before.html.overview.positionX:
+    label: body.before.html.overview.positionX
+    type: number
+    default: 20
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.before.html.overview.positionY:
+    label: body.before.html.overview.positionY
+    type: number
+    default: 100
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.before.html.overview.fontSize:
+    label: body.before.html.overview.fontSize
+    type: number
+    default: 12
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.width:
+    label: body.order.width
+    type: number
+    default: 170
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.positionX:
+    label: body.order.positionX
+    type: number
+    default: 20
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.spacingY:
+    label: body.order.spacingY
+    type: number
+    default: 10
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.fontSize:
+    label: body.order.fontSize
+    type: number
+    default: 8
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.pageSubtotal:
+    label: body.order.pageSubtotal
+    type: bool
+    default: false
+    description: 'Ends the product table on each page but the last one with Order/Subtotal.html, e.g. to show the subtotal.'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.pageBroughtForward:
+    label: body.order.pageBroughtForward
+    type: bool
+    default: false
+    description: 'Starts the product table on each page but the first one with Order/BroughtForward.html, e.g. to show the amount brought forward from the previous page.'
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.cart.net:
+    label: body.order.summary.fields.cart.net
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.cart.gross:
+    label: body.order.summary.fields.cart.gross
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.cart.taxes:
+    label: body.order.summary.fields.cart.taxes
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.discount.net:
+    label: body.order.summary.fields.discount.net
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.discount.gross:
+    label: body.order.summary.fields.discount.gross
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.discount.taxes:
+    label: body.order.summary.fields.discount.taxes
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.service.net:
+    label: body.order.summary.fields.service.net
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.service.gross:
+    label: body.order.summary.fields.service.gross
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.service.taxes:
+    label: body.order.summary.fields.service.taxes
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.total.net:
+    label: body.order.summary.fields.total.net
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.total.gross:
+    label: body.order.summary.fields.total.gross
+    type: bool
+    default: true
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.order.summary.fields.total.taxes:
+    label: body.order.summary.fields.total.taxes
+    type: bool
+    default: false
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.after.html.greetings.width:
+    label: body.after.html.greetings.width
+    type: number
+    default: 170
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.after.html.greetings.height:
+    label: body.after.html.greetings.height
+    type: number
+    default: 20
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.after.html.greetings.positionX:
+    label: body.after.html.greetings.positionX
+    type: number
+    default: 20
+    category: extcode.cartPdf.order
+  extcode.cartPdf.order.body.after.html.greetings.spacingY:
+    label: body.after.html.greetings.spacingY
+    type: number
+    default: 20
+    category: extcode.cartPdf.order

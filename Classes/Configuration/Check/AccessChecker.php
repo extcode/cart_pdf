@@ -11,6 +11,8 @@ namespace Extcode\CartPdf\Configuration\Check;
  * LICENSE file that was distributed with this source code.
  */
 
+use Extcode\CartPdf\Configuration\DocumentTypeConfiguration;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use Extcode\CartPdf\Configuration\SettingsArray;
 use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\RequestFactory;

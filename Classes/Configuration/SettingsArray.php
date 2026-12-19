@@ -12,8 +12,8 @@ namespace Extcode\CartPdf\Configuration;
  */
 
 /**
- * Typed access to an array of settings, e.g. the TypoScript settings of a
- * document type. A value of the wrong type is treated like a missing one.
+ * Typed access to an array of settings, e.g. the site settings of a document
+ * type. A value of the wrong type is treated like a missing one.
  */
 final class SettingsArray
 {
@@ -35,7 +35,7 @@ final class SettingsArray
     }
 
     /**
-     * The arrays below the path, e.g. the HTML parts of the header. TypoScript
+     * The arrays below the path, e.g. the HTML parts of the header. Setting
      * keys like "10" become integer keys of a PHP array, the generator keeps
      * them as strings.
      *

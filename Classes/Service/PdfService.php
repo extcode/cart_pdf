@@ -13,63 +13,51 @@ namespace Extcode\CartPdf\Service;
 
 use Extcode\Cart\Domain\Model\Order\Item as OrderItem;
 use Extcode\Cart\Domain\Model\Order\Product;
+use Extcode\CartPdf\Configuration\DocumentTypeConfiguration;
+use Extcode\CartPdf\Configuration\DocumentTypeConfigurations;
 use Extcode\CartPdf\Configuration\SettingsArray;
 use Extcode\CartPdf\Domain\Model\Dto\PdfDemand;
 use Extcode\CartPdf\Domain\Model\Dto\PdfFont;
 use Extcode\CartPdf\Domain\Model\Dto\PdfLayout;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Core\Environment;
-use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\View\ViewFactoryData;
 use TYPO3\CMS\Core\View\ViewFactoryInterface;
 use TYPO3\CMS\Core\View\ViewInterface;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManager;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
 
 readonly class PdfService implements DocumentRenderServiceInterface
 {
-    /**
-     * @var array<mixed>
-     */
-    private array $configuration;
-
     public function __construct(
-        private readonly ConfigurationManager $configurationManager,
-        private readonly ViewFactoryInterface $viewFactory,
-    ) {
-        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
-        if ($request instanceof ServerRequestInterface && ApplicationType::fromRequest($request)->isBackend()) {
-            $pageId = SettingsArray::getInt($request->getQueryParams(), 'id', 1);
+        private ViewFactoryInterface $viewFactory,
+        private DocumentTypeConfigurations $documentTypeConfigurations,
+    ) {}
 
-            $frameworkConfiguration = $this->configurationManager->getConfiguration(
-                ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK
-            );
-            $persistenceConfiguration = ['persistence' => ['storagePid' => $pageId]];
-            $this->configurationManager->setConfiguration(
-                array_merge($frameworkConfiguration, $persistenceConfiguration)
-            );
-        }
-
-        $this->configuration = $this->configurationManager->getConfiguration(
-            ConfigurationManagerInterface::CONFIGURATION_TYPE_FRAMEWORK,
-            'CartPdf'
-        );
-    }
-
-    private function createView(string $format = 'html'): ViewInterface
+    private function createView(DocumentTypeConfiguration $document): ViewInterface
     {
-        $viewSettings = SettingsArray::getArray($this->configuration, 'view');
         $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
 
         return $this->viewFactory->create(new ViewFactoryData(
-            SettingsArray::getArray($viewSettings, 'templateRootPaths'),
-            SettingsArray::getArray($viewSettings, 'partialRootPaths'),
-            SettingsArray::getArray($viewSettings, 'layoutRootPaths'),
+            $this->getRootPaths($document, 'templateRootPaths'),
+            $this->getRootPaths($document, 'partialRootPaths'),
+            $this->getRootPaths($document, 'layoutRootPaths'),
             null,
             $request instanceof ServerRequestInterface ? $request : null,
-            $format,
         ));
+    }
+
+    /**
+     * Fluid prefers the paths with the higher keys. The site settings are not
+     * sorted by key, e.g. the path of a site package comes before the default.
+     *
+     * @return array<mixed>
+     */
+    private function getRootPaths(DocumentTypeConfiguration $document, string $type): array
+    {
+        $rootPaths = SettingsArray::getArray($document->viewSettings, $type);
+        ksort($rootPaths, SORT_NATURAL);
+
+        return $rootPaths;
     }
 
     /**
@@ -77,12 +65,13 @@ readonly class PdfService implements DocumentRenderServiceInterface
      * @param array<string, mixed> $assignToView
      */
     private function renderView(
+        DocumentTypeConfiguration $document,
         string $templatePath,
         string $type,
         array $config,
         array $assignToView = [],
     ): string {
-        $view = $this->createView();
+        $view = $this->createView($document);
 
         $configuredFile = SettingsArray::getString($config, 'file');
         if ($configuredFile !== '') {
@@ -119,9 +108,9 @@ readonly class PdfService implements DocumentRenderServiceInterface
 
     public function renderDocument(OrderItem $orderItem, string $pdfType): string
     {
-        $pdfType .= 'Pdf';
         $documentVariables = ['orderItem' => $orderItem];
-        $pdfSettings = SettingsArray::getArray($this->configuration, $pdfType);
+        $document = $this->documentTypeConfigurations->findForOrderItem($orderItem, $pdfType);
+        $pdfSettings = $document->settings;
         $pdfDemand = PdfDemand::createFromSettings($pdfSettings);
 
         $pdf = new PdfDocument(
@@ -135,34 +124,34 @@ readonly class PdfService implements DocumentRenderServiceInterface
         $this->renderMarker($pdf, $pdfDemand);
 
         foreach (SettingsArray::getArrays($pdfSettings, 'letterhead', 'html') as $partName => $partConfig) {
-            $templatePath = '/' . ucfirst($pdfType) . '/Letterhead/';
-            $content = $this->renderView($templatePath, $partName, $partConfig, $documentVariables);
+            $templatePath = '/' . $document->getTemplateFolder() . '/Letterhead/';
+            $content = $this->renderView($document, $templatePath, $partName, $partConfig, $documentVariables);
             $pdf->writeHtml($content, $partConfig);
         }
 
         foreach (SettingsArray::getArrays($pdfSettings, 'body', 'before', 'html') as $partName => $partConfig) {
-            $templatePath = '/' . ucfirst($pdfType) . '/Body/Before/';
-            $content = $this->renderView($templatePath, $partName, $partConfig, $documentVariables);
+            $templatePath = '/' . $document->getTemplateFolder() . '/Body/Before/';
+            $content = $this->renderView($document, $templatePath, $partName, $partConfig, $documentVariables);
             $pdf->writeHtmlOnOnePage($content, $partConfig);
         }
 
-        $this->renderCart($pdf, $orderItem, $pdfType);
+        $this->renderCart($pdf, $orderItem, $document);
 
         foreach (SettingsArray::getArrays($pdfSettings, 'body', 'after', 'html') as $partName => $partConfig) {
-            $templatePath = '/' . ucfirst($pdfType) . '/Body/After/';
-            $content = $this->renderView($templatePath, $partName, $partConfig, $documentVariables);
+            $templatePath = '/' . $document->getTemplateFolder() . '/Body/After/';
+            $content = $this->renderView($document, $templatePath, $partName, $partConfig, $documentVariables);
             $pdf->writeHtmlOnOnePage($content, $partConfig);
         }
 
         $headerSettings = SettingsArray::getArray($pdfSettings, 'header');
         if ($headerSettings !== []) {
             $headerMargin = SettingsArray::getFloat($headerSettings, 'margin');
-            $this->renderPageDecoration($pdf, $headerSettings, $headerMargin);
+            $this->renderPageDecoration($pdf, $document, $headerSettings, $headerMargin);
         }
         $footerSettings = SettingsArray::getArray($pdfSettings, 'footer');
         if ($footerSettings !== []) {
             $footerMargin = SettingsArray::getFloat($footerSettings, 'margin');
-            $this->renderPageDecoration($pdf, $footerSettings, $pdf->getPageHeight() - $footerMargin);
+            $this->renderPageDecoration($pdf, $document, $footerSettings, $pdf->getPageHeight() - $footerMargin);
         }
 
         return $pdf->output();
@@ -213,7 +202,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
      *
      * @param array<mixed> $decorationSettings
      */
-    private function renderPageDecoration(PdfDocument $pdf, array $decorationSettings, float $positionY): void
+    private function renderPageDecoration(PdfDocument $pdf, DocumentTypeConfiguration $document, array $decorationSettings, float $positionY): void
     {
         $parts = [];
         foreach (SettingsArray::getArrays($decorationSettings, 'html') as $partName => $partConfig) {
@@ -221,6 +210,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
             $parts[] = [
                 'config' => $partConfig,
                 'render' => fn(int $page, int $pageCount): string => $this->renderView(
+                    $document,
                     $templatePath,
                     $partName,
                     $partConfig,
@@ -274,20 +264,20 @@ readonly class PdfService implements DocumentRenderServiceInterface
         }
     }
 
-    private function renderCart(PdfDocument $pdf, OrderItem $orderItem, string $pdfType): void
+    private function renderCart(PdfDocument $pdf, OrderItem $orderItem, DocumentTypeConfiguration $document): void
     {
-        $config = $this->getOrderSettings($pdfType);
+        $config = $this->getOrderSettings($document);
         $config['height'] = 0;
 
         if (empty($config['spacingY']) && empty($config['positionY'])) {
             $config['spacingY'] = 5;
         }
 
-        $headerOut = $this->renderCartHeader($orderItem, $pdfType);
-        $rowsOut = $this->renderCartRows($orderItem, $pdfType);
-        $footerOut = $this->renderCartFooter($orderItem, $pdfType);
+        $headerOut = $this->renderCartHeader($orderItem, $document);
+        $rowsOut = $this->renderCartRows($orderItem, $document);
+        $footerOut = $this->renderCartFooter($orderItem, $document);
 
-        $this->renderCartPaginated($pdf, $orderItem, $pdfType, $config, $headerOut, $rowsOut, $footerOut);
+        $this->renderCartPaginated($pdf, $orderItem, $document, $config, $headerOut, $rowsOut, $footerOut);
     }
 
     /**
@@ -312,7 +302,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
     private function renderCartPaginated(
         PdfDocument $pdf,
         OrderItem $orderItem,
-        string $pdfType,
+        DocumentTypeConfiguration $document,
         array $config,
         string $headerOut,
         array $rowsOut,
@@ -339,7 +329,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
                 $openingOut = $this->renderCartPageRow(
                     'BroughtForward',
                     $orderItem,
-                    $pdfType,
+                    $document,
                     array_slice($products, 0, $start),
                     ['previousPage' => $previousPage]
                 );
@@ -356,7 +346,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
                 $openingOut,
                 array_slice($rowsOut, $start, $count),
                 $withSubtotal
-                    ? $this->renderCartPageRow('Subtotal', $orderItem, $pdfType, array_slice($products, 0, $start + $count))
+                    ? $this->renderCartPageRow('Subtotal', $orderItem, $document, array_slice($products, 0, $start + $count))
                     : ''
             );
             $measure = fn(int $count): ?float => $pdf->measureHtml($pageTable($count), $config);
@@ -465,26 +455,26 @@ readonly class PdfService implements DocumentRenderServiceInterface
         return '<table cellpadding="3">' . $headerOut . $openingOut . implode('', $rowsOut) . $closingOut . '</table>';
     }
 
-    private function renderCartHeader(OrderItem $orderItem, string $pdfType): string
+    private function renderCartHeader(OrderItem $orderItem, DocumentTypeConfiguration $document): string
     {
-        $view = $this->createView();
+        $view = $this->createView($document);
         $view->assign('orderItem', $orderItem);
-        return $this->renderWithoutLineBreaks($view, '/' . ucfirst($pdfType) . '/Order/Header');
+        return $this->renderWithoutLineBreaks($view, '/' . $document->getTemplateFolder() . '/Order/Header');
     }
 
     /**
      * @return list<string>
      */
-    private function renderCartRows(OrderItem $orderItem, string $pdfType): array
+    private function renderCartRows(OrderItem $orderItem, DocumentTypeConfiguration $document): array
     {
-        $view = $this->createView();
+        $view = $this->createView($document);
         $view->assign('orderItem', $orderItem);
 
         $rowsOut = [];
 
         foreach ($orderItem->getProducts() as $product) {
             $view->assign('product', $product);
-            $rowsOut[] = $this->renderWithoutLineBreaks($view, '/' . ucfirst($pdfType) . '/Order/Product');
+            $rowsOut[] = $this->renderWithoutLineBreaks($view, '/' . $document->getTemplateFolder() . '/Order/Product');
         }
 
         return $rowsOut;
@@ -502,7 +492,7 @@ readonly class PdfService implements DocumentRenderServiceInterface
     private function renderCartPageRow(
         string $templateName,
         OrderItem $orderItem,
-        string $pdfType,
+        DocumentTypeConfiguration $document,
         array $products,
         array $variables = [],
     ): string {
@@ -512,28 +502,28 @@ readonly class PdfService implements DocumentRenderServiceInterface
             $subtotal['gross'] += $product->getGross();
         }
 
-        $view = $this->createView();
-        $view->assign('orderSettings', $this->getOrderSettings($pdfType));
+        $view = $this->createView($document);
+        $view->assign('orderSettings', $this->getOrderSettings($document));
         $view->assign('orderItem', $orderItem);
         $view->assign('products', $products);
         $view->assign('subtotal', $subtotal);
         $view->assignMultiple($variables);
-        return $this->renderWithoutLineBreaks($view, '/' . ucfirst($pdfType) . '/Order/' . $templateName);
+        return $this->renderWithoutLineBreaks($view, '/' . $document->getTemplateFolder() . '/Order/' . $templateName);
     }
 
-    private function renderCartFooter(OrderItem $orderItem, string $pdfType): string
+    private function renderCartFooter(OrderItem $orderItem, DocumentTypeConfiguration $document): string
     {
-        $view = $this->createView();
-        $view->assign('orderSettings', $this->getOrderSettings($pdfType));
+        $view = $this->createView($document);
+        $view->assign('orderSettings', $this->getOrderSettings($document));
         $view->assign('orderItem', $orderItem);
-        return $this->renderWithoutLineBreaks($view, '/' . ucfirst($pdfType) . '/Order/Footer');
+        return $this->renderWithoutLineBreaks($view, '/' . $document->getTemplateFolder() . '/Order/Footer');
     }
 
     /**
      * @return array<mixed>
      */
-    private function getOrderSettings(string $pdfType): array
+    private function getOrderSettings(DocumentTypeConfiguration $document): array
     {
-        return SettingsArray::getArray($this->configuration, $pdfType, 'body', 'order');
+        return SettingsArray::getArray($document->settings, 'body', 'order');
     }
 }

@@ -6,10 +6,9 @@
 Configuration check
 ===================
 
-cart_pdf checks the documents of all sites with two checks. Both use the
-TypoScript configuration of the backend module of the root page of each site,
-as the documents are rendered in the backend with it. Document types without
-configuration are left out.
+cart_pdf checks the documents of all sites with two checks. Both use the site
+settings of each site, see :ref:`site-settings`. Document types without
+settings are left out.
 
 Configuration
 =============
@@ -25,7 +24,7 @@ checks:
    :ref:`fonts`,
 *  whether the configured ``font`` and ``fontStyle`` can be loaded and the
    ``fontPath`` exists,
-*  whether the stylesheets and the files configured in TypoScript, e.g. the
+*  whether the stylesheets and the files configured in the settings, e.g. the
    logo, exist,
 *  whether the storage folder of the documents exists and the storage is
    writable.
